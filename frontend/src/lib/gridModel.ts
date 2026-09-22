@@ -4,6 +4,8 @@ import type { WorkflowArtifact } from "../workflowTypes";
 
 export type GridRow = Record<string, string | number | boolean | null>;
 
+const CUSTOMER_HEADER = "contact name";
+
 export function buildGridModel(preview: WorkflowArtifact["workbookPreview"]): {
   columnDefs: ColDef<GridRow>[];
   rowData: GridRow[];
@@ -11,6 +13,10 @@ export function buildGridModel(preview: WorkflowArtifact["workbookPreview"]): {
   if (!preview) {
     return { columnDefs: [], rowData: [] };
   }
+
+  const lastPinnedIndex = preview.headerRow.findIndex(
+    (header) => header.trim().toLowerCase() === CUSTOMER_HEADER,
+  );
 
   const columnDefs: ColDef<GridRow>[] = [
     {
@@ -23,16 +29,20 @@ export function buildGridModel(preview: WorkflowArtifact["workbookPreview"]): {
       suppressMovable: true,
       cellClass: "row-number-cell",
     },
-    ...preview.headerRow.map((header, index) => ({
-      field: `col_${index}`,
-      headerName: header || `Column ${index + 1}`,
-      sortable: true,
-      filter: true,
-      resizable: true,
-      flex: 1,
-      minWidth: 180,
-      tooltipField: `col_${index}`,
-    })),
+    ...preview.headerRow.map((header, index) => {
+      const isPinned = index <= lastPinnedIndex;
+      return {
+        field: `col_${index}`,
+        headerName: header || `Column ${index + 1}`,
+        sortable: true,
+        filter: true,
+        resizable: true,
+        tooltipField: `col_${index}`,
+        ...(isPinned
+          ? { pinned: "left" as const, width: 200, suppressMovable: true }
+          : { flex: 1, minWidth: 180 }),
+      };
+    }),
   ];
 
   const rowData = preview.rows.map((row, rowIndex) => {
@@ -48,7 +58,7 @@ export function buildGridModel(preview: WorkflowArtifact["workbookPreview"]): {
 
 export function findCustomerColumnIndex(headerRow: string[]): number {
   const index = headerRow.findIndex(
-    (header) => header.trim().toLowerCase() === "contact name",
+    (header) => header.trim().toLowerCase() === CUSTOMER_HEADER,
   );
   return index === -1 ? 0 : index;
 }

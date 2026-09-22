@@ -7,16 +7,20 @@ import { RunResultPanel } from "./components/RunResultPanel";
 import { WorkflowStepper } from "./components/WorkflowStepper";
 import type { StepperStage } from "./components/WorkflowStepper";
 import {
+  AccessoriesStagePanel,
   ConvertStagePanel,
   PriorStageBar,
   StageHeader,
   UpdateStagePanel,
 } from "./components/StagePanels";
+import { AccessoriesCarousel } from "./components/AccessoriesCarousel";
+import { buildModelGroups, resolveEntries } from "./lib/accessories";
 import {
   DEFAULT_SETTINGS,
   ExtractionSettingsDrawer,
 } from "./components/ExtractionSettingsDrawer";
 import type {
+  AccessoriesResponse,
   ProcessResponse,
   ReviewRow,
   SalesRegisterResponse,
@@ -33,25 +37,32 @@ const STAGE_COPY: Record<
   { eyebrow: string; title: string; description: string; railLabel: string }
 > = {
   convert: {
-    eyebrow: "Stage 1 of 4",
+    eyebrow: "Stage 1 of 5",
     title: "Convert raw export",
     description:
       "Upload the OEM / DMS raw invoice export and generate the styled Vehicle Sales Register workbook with formulas.",
     railLabel: "Stage 1 · Convert",
   },
   rto: {
-    eyebrow: "Stage 2 of 4",
+    eyebrow: "Stage 2 of 5",
     title: "Update RTO amounts",
     description:
       "Match RTO receipts to sales rows and write the confirmed amounts into the working file. Nothing here changes insurance data.",
     railLabel: "Stage 2 · Update RTO",
   },
   insurance: {
-    eyebrow: "Stage 3 of 4",
+    eyebrow: "Stage 3 of 5",
     title: "Update insurance amounts",
     description:
       "Match insurance bills to sales rows and write the confirmed amounts into the working file. Nothing here changes RTO data.",
     railLabel: "Stage 3 · Update Insurance",
+  },
+  accessories: {
+    eyebrow: "Stage 4 of 5",
+    title: "Enter accessories",
+    description:
+      "Accessories are priced per model, so one amount fills every bike sharing that model name. Skip a model to leave its cells untouched.",
+    railLabel: "Stage 4 · Accessories",
   },
   review: {
     eyebrow: "All outputs",
@@ -65,13 +76,15 @@ const STAGE_COPY: Record<
 const STAGE_NEXT_TAB: Record<WorkflowStageId, WorkflowTabId> = {
   convert: "rto",
   rto: "insurance",
-  insurance: "review",
+  insurance: "accessories",
+  accessories: "review",
 };
 
 const CONTINUE_LABELS: Record<WorkflowStageId, string> = {
   convert: "Continue to Stage 2",
   rto: "Continue to Stage 3",
-  insurance: "Continue to review",
+  insurance: "Continue to Stage 4",
+  accessories: "Continue to review",
 };
 
 function previewFromProcessResponse(
@@ -145,6 +158,11 @@ function describeArtifact(artifact: WorkflowArtifact): string {
   if (artifact.summary) {
     return `${artifact.summary.billsUpdated} values updated · ${artifact.summary.billsReview} flagged for review`;
   }
+  if (artifact.stage === "accessories") {
+    const rows = artifact.rowsUpdated ?? 0;
+    const models = artifact.modelsUpdated ?? 0;
+    return `${rows} row${rows === 1 ? "" : "s"} written across ${models} model${models === 1 ? "" : "s"}`;
+  }
   return `${artifact.rowsWritten ?? 0} rows written · detected month ${artifact.monthYear || "unknown"}`;
 }
 
@@ -171,12 +189,27 @@ export default function App() {
   const [insuranceError, setInsuranceError] = useState<string | null>(null);
   const [isProcessingInsurance, setIsProcessingInsurance] = useState(false);
 
+  // Typed accessory amounts live here rather than in the carousel so they
+  // survive leaving the stage — and a re-run of an earlier stage, which drops
+  // the accessories artifact but leaves the numbers ready to re-apply.
+  const [accessoryValues, setAccessoryValues] = useState<
+    Record<string, string>
+  >({});
+  const [accessoryOverrides, setAccessoryOverrides] = useState<
+    Record<number, string>
+  >({});
+  const [accessoriesError, setAccessoriesError] = useState<string | null>(null);
+  const [isApplyingAccessories, setIsApplyingAccessories] = useState(false);
+
   const convertArtifact =
     artifacts.find((artifact) => artifact.stage === "convert") ?? null;
   const rtoArtifact =
     artifacts.find((artifact) => artifact.stage === "rto") ?? null;
   const insuranceArtifact =
     artifacts.find((artifact) => artifact.stage === "insurance") ?? null;
+  const accessoriesArtifact =
+    artifacts.find((artifact) => artifact.stage === "accessories") ?? null;
+  const modelGroups = buildModelGroups(workingFile?.preview ?? null);
 
   function handleSettingsChange(
     key: keyof Settings,
@@ -252,7 +285,13 @@ export default function App() {
         completedOrder,
       };
 
-      setArtifacts(mergeArtifacts(artifacts, artifact, ["rto", "insurance"]));
+      setArtifacts(
+        mergeArtifacts(artifacts, artifact, [
+          "rto",
+          "insurance",
+          "accessories",
+        ]),
+      );
       setWorkingFile({
         file: workbook.file,
         preview: workbook.preview,
@@ -342,7 +381,9 @@ export default function App() {
         completedOrder,
       };
 
-      const invalidatedStages: WorkflowStageId[] = isRto ? ["insurance"] : [];
+      const invalidatedStages: WorkflowStageId[] = isRto
+        ? ["insurance", "accessories"]
+        : ["accessories"];
       setArtifacts(mergeArtifacts(artifacts, artifact, invalidatedStages));
       setWorkingFile({
         file: workbook.file,
@@ -364,6 +405,87 @@ export default function App() {
       setError(error instanceof Error ? error.message : "Processing failed.");
     } finally {
       setProcessing(false);
+    }
+  }
+
+  async function handleApplyAccessories() {
+    if (!workingFile) {
+      return;
+    }
+
+    const entries = resolveEntries(
+      modelGroups,
+      accessoryValues,
+      accessoryOverrides,
+    );
+    if (entries.length === 0) {
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("workbook", workingFile.file);
+    formData.append("entries", JSON.stringify(entries));
+
+    setIsApplyingAccessories(true);
+    setAccessoriesError(null);
+
+    try {
+      const response = await fetch("/api/accessories", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(payload?.error ?? "Writing accessories failed.");
+      }
+
+      const result = payload as AccessoriesResponse;
+      const fallbackFileName = extractDownloadFileName(
+        result.downloadUrl,
+        "accessories_updated.xlsx",
+      );
+      const workbook = await hydrateDownloadedWorkbook(
+        result.downloadUrl,
+        fallbackFileName,
+        {
+          fileName: fallbackFileName,
+          sheetTitle: result.sheetTitle,
+          headerRow: result.headerRow,
+          rows: result.rows,
+        },
+      );
+
+      const completedOrder = nextCompletedOrder(artifacts);
+      const artifact: WorkflowArtifact = {
+        id: `accessories-${completedOrder}`,
+        jobId: result.jobId,
+        stage: "accessories",
+        displayLabel: "Accessories updated workbook",
+        workbookDownloadUrl: result.downloadUrl,
+        workbookFile: workbook.file,
+        workbookPreview: workbook.preview,
+        workbookFileName: workbook.fileName,
+        sourceWorkbookFileName: workingFile.fileName,
+        rowsUpdated: result.rowsUpdated,
+        modelsUpdated: result.modelsUpdated,
+        completedOrder,
+      };
+
+      setArtifacts(mergeArtifacts(artifacts, artifact));
+      setWorkingFile({
+        file: workbook.file,
+        preview: workbook.preview,
+        fileName: workbook.fileName,
+        origin: "accessories",
+        downloadUrl: result.downloadUrl,
+      });
+      setSelectedArtifactId(artifact.id);
+    } catch (error) {
+      setAccessoriesError(
+        error instanceof Error ? error.message : "Writing accessories failed.",
+      );
+    } finally {
+      setIsApplyingAccessories(false);
     }
   }
 
@@ -513,6 +635,54 @@ export default function App() {
     };
   }
 
+  function buildAccessoriesStage(): StepperStage {
+    const filledModels = modelGroups.filter((group) =>
+      resolveEntries([group], accessoryValues, accessoryOverrides).length > 0,
+    ).length;
+
+    if (isApplyingAccessories) {
+      return {
+        id: "accessories",
+        label: STAGE_COPY.accessories.railLabel,
+        state: "working",
+        statusText: "Working…",
+      };
+    }
+    if (accessoriesArtifact) {
+      return {
+        id: "accessories",
+        label: STAGE_COPY.accessories.railLabel,
+        state: "completed",
+        statusText: "Completed",
+      };
+    }
+    if (!workingFile || workingFileError) {
+      return {
+        id: "accessories",
+        label: STAGE_COPY.accessories.railLabel,
+        state: "attention",
+        statusText: "Needs a working file",
+      };
+    }
+    if (modelGroups.length === 0) {
+      return {
+        id: "accessories",
+        label: STAGE_COPY.accessories.railLabel,
+        state: "attention",
+        statusText: "No model column",
+      };
+    }
+    return {
+      id: "accessories",
+      label: STAGE_COPY.accessories.railLabel,
+      state: filledModels > 0 ? "ready" : "waiting",
+      statusText:
+        filledModels > 0
+          ? `${filledModels} of ${modelGroups.length} models filled`
+          : `${modelGroups.length} models to price`,
+    };
+  }
+
   const stages: StepperStage[] = [
     {
       id: "convert",
@@ -534,6 +704,7 @@ export default function App() {
     },
     buildUpdateStage("rto"),
     buildUpdateStage("insurance"),
+    buildAccessoriesStage(),
     {
       id: "review",
       label: STAGE_COPY.review.railLabel,
@@ -684,6 +855,67 @@ export default function App() {
 
         {activeStage === "rto" ? renderUpdateStage("rto") : null}
         {activeStage === "insurance" ? renderUpdateStage("insurance") : null}
+
+        {activeStage === "accessories" ? (
+          <>
+            {insuranceArtifact ?? rtoArtifact ?? convertArtifact ? (
+              <PriorStageBar
+                artifact={
+                  (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
+                }
+                detail={describeArtifact(
+                  (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!,
+                )}
+                onOpen={() =>
+                  setActiveStage(
+                    (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!.stage,
+                  )
+                }
+              />
+            ) : null}
+
+            <AccessoriesStagePanel
+              workingFile={workingFile}
+              workingFileError={workingFileError}
+              onReplaceWorkingFile={(file) => {
+                void handleReplaceWorkingFile(file);
+              }}
+            >
+              <AccessoriesCarousel
+                groups={modelGroups}
+                groupValues={accessoryValues}
+                overrides={accessoryOverrides}
+                isApplying={isApplyingAccessories}
+                error={accessoriesError}
+                onGroupValueChange={(key, value) => {
+                  setAccessoryValues((current) => ({ ...current, [key]: value }));
+                  setAccessoriesError(null);
+                }}
+                onOverrideChange={(rowNumber, value) => {
+                  setAccessoryOverrides((current) => ({
+                    ...current,
+                    [rowNumber]: value,
+                  }));
+                  setAccessoriesError(null);
+                }}
+                onApply={() => {
+                  void handleApplyAccessories();
+                }}
+              />
+            </AccessoriesStagePanel>
+
+            {accessoriesArtifact ? (
+              <RunResultPanel
+                key={accessoriesArtifact.id}
+                artifact={accessoriesArtifact}
+                title="Last run result"
+                compact
+                continueLabel={CONTINUE_LABELS.accessories}
+                onContinue={() => setActiveStage(STAGE_NEXT_TAB.accessories)}
+              />
+            ) : null}
+          </>
+        ) : null}
 
         {activeStage === "review" ? (
           <ReviewWorkspace

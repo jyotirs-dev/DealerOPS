@@ -131,6 +131,35 @@ async function runRtoStage(user: ReturnType<typeof userEvent.setup>) {
   );
 }
 
+/** Preview shaped like a real register: a model column with a repeated model. */
+function registerPreviewWithModels() {
+  return {
+    fileName: "sales.xlsx",
+    sheetTitle: "Vehicle Sales Register",
+    headerRow: ["Contact Name", "Model Name", "Accesories"],
+    rows: [
+      ["Ramesh Kumar", "Splendor Plus", ""],
+      ["Suresh Sharma", "splendor  plus", ""],
+      ["Meena Sharma", "Passion Pro", ""],
+    ],
+  };
+}
+
+/** Uploads a workbook on the accessories stage and waits for the carousel. */
+async function startAtAccessoriesStage(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  readWorkbookPreviewMock.mockResolvedValue(registerPreviewWithModels());
+  await user.click(screen.getByRole("button", { name: /stage 4/i }));
+  await user.upload(
+    screen.getByLabelText(/upload a workbook/i),
+    buildWorkbookFile(),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText(/accessories/i)).toBeInTheDocument(),
+  );
+}
+
 describe("App", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -164,6 +193,9 @@ describe("App", () => {
     expect(
       within(rail).getByText(/stage 3 · update insurance/i),
     ).toBeInTheDocument();
+    expect(
+      within(rail).getByText(/stage 4 · accessories/i),
+    ).toBeInTheDocument();
     expect(within(rail).getByText(/review & export/i)).toBeInTheDocument();
     expect(within(rail).getByText(/not started/i)).toBeInTheDocument();
   });
@@ -173,7 +205,7 @@ describe("App", () => {
     render(<App />);
 
     const rail = screen.getByRole("navigation", { name: /workflow stages/i });
-    expect(within(rail).getAllByText(/needs a working file/i)).toHaveLength(2);
+    expect(within(rail).getAllByText(/needs a working file/i)).toHaveLength(3);
 
     await user.click(screen.getByRole("button", { name: /stage 2/i }));
     expect(
@@ -625,6 +657,85 @@ describe("App", () => {
       "workbook",
     ) as File;
     expect(await readFileText(uploaded)).toBe("post-edit workbook");
+  });
+
+  it("spreads one accessories amount across every bike of that model", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          jobId: "job-acc",
+          sheetTitle: "Vehicle Sales Register",
+          headerRow: ["Contact Name", "Model Name", "Accesories"],
+          rows: [
+            ["Ramesh Kumar", "Splendor Plus", 3250],
+            ["Suresh Sharma", "splendor  plus", 3250],
+            ["Meena Sharma", "Passion Pro", ""],
+          ],
+          rowsUpdated: 2,
+          modelsUpdated: 1,
+          downloadUrl: "/download/job-acc/sales.xlsx",
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        blob: async () => new Blob(["accessories workbook"]),
+      } as Response);
+
+    render(<App />);
+    await startAtAccessoriesStage(user);
+
+    // Largest group comes first, so the repeated model is the opening card.
+    expect(screen.getByText("Splendor Plus")).toBeInTheDocument();
+    expect(screen.getByText(/rows 2, 3/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/accessories/i), "3250");
+    expect(screen.getByText(/applies to all 2 bikes/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /write to workbook/i }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [, request] = fetchMock.mock.calls[0];
+    const body = (request as RequestInit).body as FormData;
+    expect(JSON.parse(String(body.get("entries")))).toEqual([
+      { rowNumber: 2, value: 3250 },
+      { rowNumber: 3, value: 3250 },
+    ]);
+
+    await waitFor(() =>
+      expect(screen.getByText(/last run result/i)).toBeInTheDocument(),
+    );
+    const resultPanel = screen.getByText(/last run result/i).closest("section")!;
+    expect(within(resultPanel).getByText(/models priced/i)).toBeInTheDocument();
+    expect(within(resultPanel).getByText("2")).toBeInTheDocument();
+  });
+
+  it("keeps a skipped model out of the accessories payload", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await startAtAccessoriesStage(user);
+
+    expect(
+      screen.getByRole("button", { name: /write to workbook/i }),
+    ).toBeDisabled();
+    expect(screen.getByText(/2 models still blank/i)).toBeInTheDocument();
+  });
+
+  it("rejects a non-numeric accessories amount before sending it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    render(<App />);
+    await startAtAccessoriesStage(user);
+
+    await user.type(screen.getByLabelText(/accessories/i), "abc");
+
+    expect(screen.getByRole("alert")).toHaveTextContent(/enter a number/i);
+    expect(
+      screen.getByRole("button", { name: /write to workbook/i }),
+    ).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("renders API errors", async () => {

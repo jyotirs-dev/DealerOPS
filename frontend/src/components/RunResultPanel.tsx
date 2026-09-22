@@ -102,6 +102,19 @@ export function RunResultPanel({
         </div>
       ) : null}
 
+      {artifact.stage === "accessories" ? (
+        <div className="stat-row">
+          <article className="stat-tile success">
+            <span>Rows written</span>
+            <strong>{artifact.rowsUpdated ?? 0}</strong>
+          </article>
+          <article className="stat-tile">
+            <span>Models priced</span>
+            <strong>{artifact.modelsUpdated ?? 0}</strong>
+          </article>
+        </div>
+      ) : null}
+
       {artifact.manualColumns?.length ? (
         <div className="manual-cols-container">
           <div className="manual-cols-title">Manual entry columns</div>

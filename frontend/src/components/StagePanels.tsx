@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
+import { ACCESSORIES_HEADERS, MODEL_HEADER } from "../lib/accessories";
 import { FIXED_HEADERS } from "../lib/workbook";
 import type { UpdateStageId, WorkflowArtifact, WorkingFile } from "../workflowTypes";
 import { WORKING_FILE_ORIGIN_LABELS } from "../workflowTypes";
@@ -115,19 +117,21 @@ type UpdateStagePanelProps = {
   onRun: () => void;
 };
 
-export function UpdateStagePanel({
-  stageId,
+type WorkingFileSectionProps = {
+  idPrefix: string;
+  workingFile: WorkingFile | null;
+  workingFileError: string | null;
+  targetHeaders: string[];
+  onReplaceWorkingFile: (file: File | null) => void;
+};
+
+export function WorkingFileSection({
+  idPrefix,
   workingFile,
   workingFileError,
-  receiptFiles,
-  isProcessing,
-  error,
-  readinessMessage,
-  canRun,
+  targetHeaders,
   onReplaceWorkingFile,
-  onReceiptFilesChange,
-  onRun,
-}: UpdateStagePanelProps) {
+}: WorkingFileSectionProps) {
   const [isReplacing, setIsReplacing] = useState(false);
   const showPicker = isReplacing || !workingFile;
 
@@ -137,13 +141,8 @@ export function UpdateStagePanel({
     }
   }, [workingFile, workingFileError]);
 
-  const receiptLabel =
-    stageId === "rto" ? "Upload RTO receipts" : "Upload insurance bills";
-  const buttonLabel =
-    stageId === "rto" ? "Update RTO amounts" : "Update insurance amounts";
-
   return (
-    <section className="stage-card">
+    <>
       <div className="working-file-row">
         <div className="working-file-identity">
           <span className="working-file-icon">
@@ -174,14 +173,16 @@ export function UpdateStagePanel({
 
       <div className="target-column-row">
         <span className="target-column-caption">Target columns</span>
-        <span className="target-chip">{FIXED_HEADERS.customer}</span>
-        <span className="target-chip">{FIXED_HEADERS.insurance}</span>
-        <span className="target-chip">{FIXED_HEADERS.rto}</span>
+        {targetHeaders.map((header) => (
+          <span className="target-chip" key={header}>
+            {header}
+          </span>
+        ))}
       </div>
 
       {showPicker ? (
         <FileDropZone
-          id={`${stageId}-workbook`}
+          id={`${idPrefix}-workbook`}
           label={workingFile ? "Replace working file" : "Upload a workbook"}
           accept=".xlsx,.xlsm"
           hint="XLSX or XLSM containing the target columns above"
@@ -197,6 +198,41 @@ export function UpdateStagePanel({
           {workingFileError}
         </p>
       ) : null}
+    </>
+  );
+}
+
+export function UpdateStagePanel({
+  stageId,
+  workingFile,
+  workingFileError,
+  receiptFiles,
+  isProcessing,
+  error,
+  readinessMessage,
+  canRun,
+  onReplaceWorkingFile,
+  onReceiptFilesChange,
+  onRun,
+}: UpdateStagePanelProps) {
+  const receiptLabel =
+    stageId === "rto" ? "Upload RTO receipts" : "Upload insurance bills";
+  const buttonLabel =
+    stageId === "rto" ? "Update RTO amounts" : "Update insurance amounts";
+
+  return (
+    <section className="stage-card">
+      <WorkingFileSection
+        idPrefix={stageId}
+        workingFile={workingFile}
+        workingFileError={workingFileError}
+        targetHeaders={[
+          FIXED_HEADERS.customer,
+          FIXED_HEADERS.insurance,
+          FIXED_HEADERS.rto,
+        ]}
+        onReplaceWorkingFile={onReplaceWorkingFile}
+      />
 
       <div className="stage-divider" />
 
@@ -230,6 +266,36 @@ export function UpdateStagePanel({
           {error}
         </p>
       ) : null}
+    </section>
+  );
+}
+
+type AccessoriesStagePanelProps = {
+  workingFile: WorkingFile | null;
+  workingFileError: string | null;
+  onReplaceWorkingFile: (file: File | null) => void;
+  children: ReactNode;
+};
+
+export function AccessoriesStagePanel({
+  workingFile,
+  workingFileError,
+  onReplaceWorkingFile,
+  children,
+}: AccessoriesStagePanelProps) {
+  return (
+    <section className="stage-card">
+      <WorkingFileSection
+        idPrefix="accessories"
+        workingFile={workingFile}
+        workingFileError={workingFileError}
+        targetHeaders={[FIXED_HEADERS.customer, MODEL_HEADER, ACCESSORIES_HEADERS[0]]}
+        onReplaceWorkingFile={onReplaceWorkingFile}
+      />
+
+      <div className="stage-divider" />
+
+      {children}
     </section>
   );
 }

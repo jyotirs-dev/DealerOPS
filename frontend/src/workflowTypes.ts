@@ -1,6 +1,10 @@
 import type { WorkbookPreview } from "./lib/workbook";
 
-export type WorkflowStageId = "convert" | "rto" | "insurance";
+export type WorkflowStageId =
+  | "convert"
+  | "rto"
+  | "insurance"
+  | "accessories";
 export type WorkflowTabId = WorkflowStageId | "review";
 export type UpdateStageId = "rto" | "insurance";
 export type PreviewMode = "worksheet" | "review";
@@ -52,6 +56,16 @@ export type ProcessResponse = {
   reviewCsvUrl: string;
 };
 
+export type AccessoriesResponse = {
+  jobId: string;
+  sheetTitle: string;
+  headerRow: string[];
+  rows: Array<Array<string | number | boolean | null>>;
+  rowsUpdated: number;
+  modelsUpdated: number;
+  downloadUrl: string;
+};
+
 export type SalesRegisterResponse = {
   jobId: string;
   rowsWritten: number;
@@ -76,6 +90,8 @@ export type WorkflowArtifact = {
   dismissedReviewRows?: ReviewRow[];
   monthYear?: string;
   rowsWritten?: number;
+  rowsUpdated?: number;
+  modelsUpdated?: number;
   manualColumns?: string[];
   completedOrder: number;
 };
@@ -94,5 +110,6 @@ export const WORKING_FILE_ORIGIN_LABELS: Record<WorkingFileOrigin, string> = {
   convert: "Carried forward from Stage 1",
   rto: "Carried forward from Stage 2",
   insurance: "Carried forward from Stage 3",
+  accessories: "Carried forward from Stage 4",
   upload: "Uploaded manually",
 };

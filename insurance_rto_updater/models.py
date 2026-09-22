@@ -235,3 +235,39 @@ class SheetWritePlan:
     clear_to_row: int
     clear_columns: list[int] = field(default_factory=list)
     value_updates: list[CellValueUpdate] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Accessories stage
+# ---------------------------------------------------------------------------
+
+@dataclass
+class ModelGroup:
+    """
+    Every sales row that shares one bike model name.
+
+    The dealership prices accessories per model, not per bike, so the UI
+    collects one amount for the whole group and writes it to each row.
+
+    Attributes
+    ----------
+    key:
+        Normalized model name used for grouping (never displayed).
+    label:
+        First-seen spelling of the model name, shown to the user.
+        Empty when the model column was blank for every row in the group.
+    row_indexes:
+        1-based sheet rows belonging to this model, in sheet order.
+    """
+
+    key: str
+    label: str
+    row_indexes: list[int] = field(default_factory=list)
+
+
+@dataclass
+class AccessoryWrite:
+    """A validated "put *amount* in the accessories cell of *row*" instruction."""
+
+    row_index: int   # 1-based sheet row
+    amount: float

@@ -17,7 +17,7 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from insurance_rto_updater.domain.normalization import normalize_text
-from insurance_rto_updater.models import SheetData, SheetWritePlan
+from insurance_rto_updater.models import AccessoryWrite, SheetData, SheetWritePlan
 
 
 FIXED_CUSTOMER_HEADER = "Contact Name"
@@ -226,6 +226,45 @@ class LocalWorkbookAdapter:
             raise ValueError("Row index must target a data row (>= 2).")
 
         worksheet.cell(row=row_index, column=col_index).value = value
+
+    def write_cells_by_header(
+        self,
+        header_names: tuple[str, ...] | list[str],
+        writes: list[AccessoryWrite],
+    ) -> int:
+        """
+        Write a batch of cells into the first column matching *header_names*.
+
+        Several spellings are accepted because the generated register and a
+        hand-corrected one can disagree (see ``FIXED_ACCESSORIES_HEADERS``).
+        The column is resolved once for the whole batch.
+
+        Returns the number of cells written.
+        """
+        worksheet = self._resolve_worksheet()
+        header_row = self._header_row(worksheet)
+        target_keys = [normalize_text(name) for name in header_names]
+        col_index = next(
+            (
+                idx
+                for idx, cell in enumerate(header_row, start=1)
+                if normalize_text(cell) in target_keys
+            ),
+            None,
+        )
+        if col_index is None:
+            raise ValueError(
+                "Header not found in sheet: " + " / ".join(header_names)
+            )
+
+        for write in writes:
+            if write.row_index < 2:
+                raise ValueError("Row index must target a data row (>= 2).")
+            worksheet.cell(row=write.row_index, column=col_index).value = (
+                write.amount
+            )
+
+        return len(writes)
 
     def save_in_place(self) -> None:
         workbook = self._load()

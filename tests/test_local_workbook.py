@@ -12,7 +12,12 @@ from insurance_rto_updater.integrations.local_workbook import (
     FIXED_RTO_HEADER,
     LocalWorkbookAdapter,
 )
-from insurance_rto_updater.models import CellValueUpdate, SheetWritePlan
+from insurance_rto_updater.domain.accessories import FIXED_ACCESSORIES_HEADERS
+from insurance_rto_updater.models import (
+    AccessoryWrite,
+    CellValueUpdate,
+    SheetWritePlan,
+)
 
 
 class LocalWorkbookAdapterTests(unittest.TestCase):
@@ -90,6 +95,72 @@ class LocalWorkbookAdapterTests(unittest.TestCase):
                 adapter.load_sheet_data()
 
             self.assertIn("Workbook must contain a worksheet", str(context.exception))
+
+
+class AccessoryColumnWriteTests(unittest.TestCase):
+    def _make_workbook(self, path: Path, accessories_header: str) -> None:
+        workbook = Workbook()
+        sales = workbook.active
+        sales.title = "Vehicle Sales Register"
+        sales.append(
+            [
+                FIXED_CUSTOMER_HEADER,
+                FIXED_INSURANCE_HEADER,
+                FIXED_RTO_HEADER,
+                accessories_header,
+            ]
+        )
+        sales.append(["Ramesh Kumar", "", "", ""])
+        sales.append(["Suresh Sharma", "", "", ""])
+        workbook.save(path)
+
+    def test_write_cells_by_header_accepts_either_spelling(self):
+        for header in FIXED_ACCESSORIES_HEADERS:
+            with self.subTest(header=header):
+                with tempfile.TemporaryDirectory() as temp_dir:
+                    workbook_path = Path(temp_dir) / "sales.xlsx"
+                    self._make_workbook(workbook_path, header)
+
+                    adapter = LocalWorkbookAdapter(workbook_path)
+                    written = adapter.write_cells_by_header(
+                        FIXED_ACCESSORIES_HEADERS,
+                        [
+                            AccessoryWrite(row_index=2, amount=3250.0),
+                            AccessoryWrite(row_index=3, amount=3250.0),
+                        ],
+                    )
+                    adapter.save_in_place()
+
+                    self.assertEqual(written, 2)
+                    saved = load_workbook(workbook_path)["Vehicle Sales Register"]
+                    self.assertEqual(saved.cell(row=2, column=4).value, 3250.0)
+                    self.assertEqual(saved.cell(row=3, column=4).value, 3250.0)
+
+    def test_write_cells_by_header_rejects_a_missing_column(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workbook_path = Path(temp_dir) / "sales.xlsx"
+            self._make_workbook(workbook_path, "Something Else")
+
+            adapter = LocalWorkbookAdapter(workbook_path)
+            with self.assertRaises(ValueError) as context:
+                adapter.write_cells_by_header(
+                    FIXED_ACCESSORIES_HEADERS,
+                    [AccessoryWrite(row_index=2, amount=100.0)],
+                )
+
+            self.assertIn("Header not found", str(context.exception))
+
+    def test_write_cells_by_header_rejects_the_header_row(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            workbook_path = Path(temp_dir) / "sales.xlsx"
+            self._make_workbook(workbook_path, FIXED_ACCESSORIES_HEADERS[0])
+
+            adapter = LocalWorkbookAdapter(workbook_path)
+            with self.assertRaises(ValueError):
+                adapter.write_cells_by_header(
+                    FIXED_ACCESSORIES_HEADERS,
+                    [AccessoryWrite(row_index=1, amount=100.0)],
+                )
 
 
 if __name__ == "__main__":

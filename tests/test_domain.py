@@ -10,6 +10,11 @@ import unittest
 from decimal import Decimal
 
 from insurance_rto_updater.domain import matching as matching_module
+from insurance_rto_updater.domain.accessories import (
+    group_rows_by_model,
+    normalize_model_key,
+    resolve_accessory_writes,
+)
 from insurance_rto_updater.domain.amounts import finalize_bill_amount
 from insurance_rto_updater.domain.normalization import (
     normalize_customer_name,
@@ -252,6 +257,97 @@ class AssignmentTests(unittest.TestCase):
         self.assertEqual(len(accepted), 0)
         self.assertEqual(len(conflicts), 1)
         self.assertEqual(conflicts[0].reason, "MULTIPLE_BILLS_FOR_ROW_TYPE")
+
+
+class AccessoryGroupingTests(unittest.TestCase):
+    HEADER_ROW = ["Invoice No.", "Contact Name", "Model Name"]
+
+    def _rows(self, models: list[str]) -> list[list[str]]:
+        return [
+            [f"INV-{index}", f"Customer {index}", model]
+            for index, model in enumerate(models, start=1)
+        ]
+
+    def test_normalize_model_key_folds_case_spacing_and_punctuation(self):
+        self.assertEqual(
+            normalize_model_key("  SPLENDOR+  Xtec "),
+            normalize_model_key("splendor xtec"),
+        )
+
+    def test_group_rows_by_model_buckets_matching_names(self):
+        groups = group_rows_by_model(
+            self.HEADER_ROW,
+            self._rows(["Splendor Plus", "splendor  plus", "Passion Pro"]),
+        )
+
+        self.assertEqual(len(groups), 2)
+        self.assertEqual(groups[0].label, "Splendor Plus")
+        self.assertEqual(groups[0].row_indexes, [2, 3])
+        self.assertEqual(groups[1].label, "Passion Pro")
+        self.assertEqual(groups[1].row_indexes, [4])
+
+    def test_group_rows_by_model_keeps_variants_apart(self):
+        groups = group_rows_by_model(
+            self.HEADER_ROW,
+            self._rows(["Splendor Plus", "Splendor Plus Xtec"]),
+        )
+        self.assertEqual([group.label for group in groups], [
+            "Splendor Plus",
+            "Splendor Plus Xtec",
+        ])
+
+    def test_group_rows_by_model_orders_largest_group_first(self):
+        groups = group_rows_by_model(
+            self.HEADER_ROW,
+            self._rows(["Passion Pro", "Splendor Plus", "Splendor Plus"]),
+        )
+        self.assertEqual([len(group.row_indexes) for group in groups], [2, 1])
+
+    def test_group_rows_by_model_collects_blank_models_last(self):
+        groups = group_rows_by_model(
+            self.HEADER_ROW,
+            self._rows(["", "Passion Pro", "   "]),
+        )
+
+        self.assertEqual(groups[-1].key, "")
+        self.assertEqual(groups[-1].label, "")
+        self.assertEqual(groups[-1].row_indexes, [2, 4])
+
+    def test_group_rows_by_model_requires_a_model_column(self):
+        with self.assertRaises(ValueError):
+            group_rows_by_model(["Contact Name"], self._rows(["Passion Pro"]))
+
+
+class AccessoryWriteTests(unittest.TestCase):
+    def test_resolve_accessory_writes_sorts_and_coerces(self):
+        writes = resolve_accessory_writes(
+            [{"rowNumber": 4, "value": "3250"}, {"rowNumber": 2, "value": 0}],
+            row_count=3,
+        )
+        self.assertEqual([(w.row_index, w.amount) for w in writes], [
+            (2, 0.0),
+            (4, 3250.0),
+        ])
+
+    def test_resolve_accessory_writes_lets_a_later_override_win(self):
+        writes = resolve_accessory_writes(
+            [{"rowNumber": 2, "value": 3250}, {"rowNumber": 2, "value": 4100}],
+            row_count=3,
+        )
+        self.assertEqual(len(writes), 1)
+        self.assertEqual(writes[0].amount, 4100.0)
+
+    def test_resolve_accessory_writes_rejects_rows_outside_the_sheet(self):
+        with self.assertRaises(ValueError):
+            resolve_accessory_writes([{"rowNumber": 9, "value": 100}], row_count=3)
+        with self.assertRaises(ValueError):
+            resolve_accessory_writes([{"rowNumber": 1, "value": 100}], row_count=3)
+
+    def test_resolve_accessory_writes_rejects_bad_amounts(self):
+        with self.assertRaises(ValueError):
+            resolve_accessory_writes([{"rowNumber": 2, "value": "abc"}], row_count=3)
+        with self.assertRaises(ValueError):
+            resolve_accessory_writes([{"rowNumber": 2, "value": -5}], row_count=3)
 
 
 if __name__ == "__main__":

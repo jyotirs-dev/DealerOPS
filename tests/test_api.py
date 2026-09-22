@@ -10,6 +10,7 @@ from unittest.mock import patch
 from openpyxl import Workbook, load_workbook
 
 import app as app_module
+from insurance_rto_updater.domain.accessories import FIXED_ACCESSORIES_HEADERS
 from insurance_rto_updater.integrations.local_workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
@@ -541,6 +542,94 @@ class ApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.get_json())
+
+
+class AccessoriesApiTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.upload_root = Path(self.temp_dir.name) / "uploads"
+        self.output_root = Path(self.temp_dir.name) / "outputs"
+        self.upload_patch = patch.object(app_module, "UPLOAD_ROOT", self.upload_root)
+        self.output_patch = patch.object(app_module, "OUTPUT_ROOT", self.output_root)
+        self.upload_patch.start()
+        self.output_patch.start()
+        self.addCleanup(self.upload_patch.stop)
+        self.addCleanup(self.output_patch.stop)
+        app_module._ensure_dirs()
+        app_module.app.config["TESTING"] = True
+        self.client = app_module.app.test_client()
+
+    def _register_bytes(self) -> bytes:
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.title = "Vehicle Sales Register"
+        worksheet.append(
+            [
+                FIXED_CUSTOMER_HEADER,
+                "Model Name",
+                FIXED_INSURANCE_HEADER,
+                FIXED_RTO_HEADER,
+                FIXED_ACCESSORIES_HEADERS[0],
+            ]
+        )
+        worksheet.append(["Ramesh Kumar", "Splendor Plus", "", "", ""])
+        worksheet.append(["Suresh Sharma", "Splendor Plus", "", "", ""])
+        worksheet.append(["Meena Sharma", "Passion Pro", "", "", ""])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        return buffer.getvalue()
+
+    def _post(self, entries: str):
+        return self.client.post(
+            "/api/accessories",
+            data={
+                "workbook": (io.BytesIO(self._register_bytes()), "sales.xlsx"),
+                "entries": entries,
+            },
+            content_type="multipart/form-data",
+        )
+
+    def test_accessories_endpoint_writes_every_row_of_a_group(self) -> None:
+        response = self._post(
+            '[{"rowNumber": 2, "value": 3250}, {"rowNumber": 3, "value": 3250}]'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["rowsUpdated"], 2)
+        self.assertEqual(payload["modelsUpdated"], 1)
+        self.assertEqual(payload["rows"][0][4], 3250.0)
+        self.assertEqual(payload["rows"][1][4], 3250.0)
+        self.assertEqual(payload["rows"][2][4], "")
+
+        download = self.client.get(payload["downloadUrl"])
+        worksheet = load_workbook(io.BytesIO(download.data))[payload["sheetTitle"]]
+        self.assertEqual(worksheet.cell(row=2, column=5).value, 3250.0)
+        self.assertEqual(worksheet.cell(row=3, column=5).value, 3250.0)
+        self.assertIsNone(worksheet.cell(row=4, column=5).value)
+
+    def test_accessories_endpoint_rejects_a_row_outside_the_sheet(self) -> None:
+        response = self._post('[{"rowNumber": 99, "value": 3250}]')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("outside", response.get_json()["error"])
+
+    def test_accessories_endpoint_rejects_a_non_numeric_amount(self) -> None:
+        response = self._post('[{"rowNumber": 2, "value": "abc"}]')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("numeric", response.get_json()["error"])
+
+    def test_accessories_endpoint_requires_at_least_one_entry(self) -> None:
+        response = self._post("[]")
+        self.assertEqual(response.status_code, 400)
+
+    def test_accessories_endpoint_requires_a_workbook(self) -> None:
+        response = self.client.post(
+            "/api/accessories",
+            data={"entries": '[{"rowNumber": 2, "value": 100}]'},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 400)
 
 
 if __name__ == "__main__":

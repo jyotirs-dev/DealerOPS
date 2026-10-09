@@ -9,24 +9,24 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 
-from insurance_rto_updater.domain import matching as matching_module
-from insurance_rto_updater.domain.accessories import (
+from dealerops.domain import matching as matching_module
+from dealerops.domain.accessories import (
     group_rows_by_model,
     normalize_model_key,
     resolve_accessory_writes,
 )
-from insurance_rto_updater.domain.amounts import finalize_bill_amount
-from insurance_rto_updater.domain.normalization import (
+from dealerops.domain.amounts import finalize_bill_amount
+from dealerops.domain.normalization import (
     normalize_customer_name,
     normalize_text,
 )
-from insurance_rto_updater.domain.matching import score_all_candidates, serialize_candidates
-from insurance_rto_updater.domain.assignment import (
+from dealerops.domain.matching import score_all_candidates, serialize_candidates
+from dealerops.domain.assignment import (
     assign_bill_to_row,
     assign_bill_to_row_by_filename_first_name,
     detect_row_conflicts,
 )
-from insurance_rto_updater.models import Assignment, BillParseResult, ReviewRow, SalesRow
+from dealerops.models import Assignment, BillParseResult, ReviewRow, SalesRow
 
 
 class NormalizationTests(unittest.TestCase):
@@ -356,7 +356,7 @@ if __name__ == "__main__":
 
 class PaymentWriteTests(unittest.TestCase):
     def _resolve(self, entries, row_count=3):
-        from insurance_rto_updater.domain.payments import resolve_payment_writes
+        from dealerops.domain.payments import resolve_payment_writes
 
         return resolve_payment_writes(entries, row_count)
 

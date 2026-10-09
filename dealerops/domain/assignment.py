@@ -28,17 +28,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from insurance_rto_updater.models import (
+from dealerops.models import (
     Assignment,
     BillParseResult,
     ReviewRow,
     SalesRow,
 )
-from insurance_rto_updater.domain.matching import (
+from dealerops.domain.matching import (
     score_all_candidates,
     serialize_candidates,
 )
-from insurance_rto_updater.domain.normalization import normalize_customer_name
+from dealerops.domain.normalization import normalize_customer_name
 
 
 # ---------------------------------------------------------------------------

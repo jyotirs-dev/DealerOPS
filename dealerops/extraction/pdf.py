@@ -21,7 +21,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from insurance_rto_updater.extraction.ocr import ocr_image
+from dealerops.extraction.ocr import ocr_image
 
 # PyMuPDF is optional — image-based OCR is the fallback.
 try:

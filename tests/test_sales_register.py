@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 from openpyxl import load_workbook
 
-from insurance_rto_updater.sales_register import generate_sales_register
+from dealerops.sales_register import generate_sales_register
 
 
 class TestSalesRegister(unittest.TestCase):

@@ -16,7 +16,7 @@ export type AccessoryEntry = {
   value: number;
 };
 
-/** Mirrors normalize_model_key in insurance_rto_updater/domain/accessories.py. */
+/** Mirrors normalize_model_key in dealerops/domain/accessories.py. */
 export function normalizeModelKey(value: unknown): string {
   return String(value ?? "")
     .toLowerCase()

@@ -9,8 +9,8 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 
-from insurance_rto_updater.models import Assignment
-from insurance_rto_updater.write_plan import (
+from dealerops.models import Assignment
+from dealerops.write_plan import (
     build_sales_rows,
     build_sheet_write_plan,
     find_header_indices,

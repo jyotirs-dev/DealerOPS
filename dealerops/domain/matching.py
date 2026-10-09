@@ -30,8 +30,8 @@ from __future__ import annotations
 from difflib import SequenceMatcher
 from typing import Iterable
 
-from insurance_rto_updater.domain.normalization import normalize_customer_name
-from insurance_rto_updater.models import SalesRow
+from dealerops.domain.normalization import normalize_customer_name
+from dealerops.models import SalesRow
 
 # rapidfuzz is optional but strongly recommended for production use.
 try:

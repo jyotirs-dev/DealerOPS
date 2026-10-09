@@ -6,14 +6,14 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 
-from insurance_rto_updater.workbook import (
+from dealerops.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
     FIXED_RTO_HEADER,
     LocalWorkbookAdapter,
 )
-from insurance_rto_updater.domain.accessories import FIXED_ACCESSORIES_HEADERS
-from insurance_rto_updater.models import (
+from dealerops.domain.accessories import FIXED_ACCESSORIES_HEADERS
+from dealerops.models import (
     AccessoryWrite,
     CellValueUpdate,
     SheetWritePlan,

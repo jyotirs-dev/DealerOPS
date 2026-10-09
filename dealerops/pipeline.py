@@ -20,30 +20,30 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from insurance_rto_updater.domain.amounts import finalize_bill_amount
-from insurance_rto_updater.domain.assignment import (
+from dealerops.domain.amounts import finalize_bill_amount
+from dealerops.domain.assignment import (
     Assignment,
     ReviewRow,
     assign_bill_to_row,
     assign_bill_to_row_by_filename_first_name,
     detect_row_conflicts,
 )
-from insurance_rto_updater.extraction.file_router import extract_text_from_file
-from insurance_rto_updater.extraction.text_parser import (
+from dealerops.extraction.file_router import extract_text_from_file
+from dealerops.extraction.text_parser import (
     extract_customer,
     extract_final_amount,
     extract_insurance_report_rows,
     extract_pay_in_slip_rows,
 )
-from insurance_rto_updater.models import (
+from dealerops.models import (
     BillParseResult,
     ProcessingConfig,
     ProcessingResult,
     SalesRow,
     SheetWritePlan,
 )
-from insurance_rto_updater.review_csv import write_review_csv
-from insurance_rto_updater.write_plan import (
+from dealerops.review_csv import write_review_csv
+from dealerops.write_plan import (
     build_sales_rows,
     build_sheet_write_plan,
     find_header_indices,

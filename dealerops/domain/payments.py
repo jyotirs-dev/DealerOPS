@@ -12,7 +12,7 @@ from __future__ import annotations
 import math
 from typing import Any, Iterable, Mapping
 
-from insurance_rto_updater.models import PaymentWrite
+from dealerops.models import PaymentWrite
 
 # The register's own spelling comes first.  Header matching goes through
 # ``normalize_text``, which flattens the register's embedded newline in

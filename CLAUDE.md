@@ -51,11 +51,11 @@ OCR/PDF extraction needs Tesseract installed on the host (`brew install tesserac
 
 ## Architecture
 
-The backend is a thin HTTP layer (`app.py`) over a layered domain package (`insurance_rto_updater/`); the frontend does client-side preview work before ever hitting the server.
+The backend is a thin HTTP layer (`app.py`) over a layered domain package (`dealerops/`); the frontend does client-side preview work before ever hitting the server.
 
 ```
 app.py                          # Flask routes, upload handling, per-job folders — no business logic
-insurance_rto_updater/
+dealerops/
 ├── models.py                   # shared dataclasses (SalesRow, SheetData, SheetWritePlan, ProcessingResult, ...)
 ├── extraction/                 # unstructured input -> structured parse candidates
 │   ├── file_router.py          #   routes .pdf vs image files to the right extractor

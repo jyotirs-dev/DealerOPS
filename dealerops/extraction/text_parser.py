@@ -29,8 +29,8 @@ import re
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 
-from insurance_rto_updater.domain.normalization import normalize_text
-from insurance_rto_updater.models import BillParseResult
+from dealerops.domain.normalization import normalize_text
+from dealerops.models import BillParseResult
 
 logger = logging.getLogger(__name__)
 

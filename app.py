@@ -2,7 +2,7 @@
 app.py – Flask API + React SPA host
 ===================================
 Serves the built React frontend and exposes the local-workbook processing API.
-The core extraction and matching logic remains in ``insurance_rto_updater``.
+The core extraction and matching logic remains in ``dealerops``.
 """
 from __future__ import annotations
 
@@ -18,26 +18,26 @@ from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import NotFound
 from werkzeug.utils import secure_filename
 
-from insurance_rto_updater.domain.accessories import (
+from dealerops.domain.accessories import (
     FIXED_ACCESSORIES_HEADERS,
     group_rows_by_model,
     resolve_accessory_writes,
 )
-from insurance_rto_updater.domain.payments import (
+from dealerops.domain.payments import (
     FIXED_DOWN_PAYMENT_HEADERS,
     FIXED_OUTSTANDING_HEADERS,
     FIXED_REMARKS_HEADERS,
     resolve_payment_writes,
 )
-from insurance_rto_updater.workbook import (
+from dealerops.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
     FIXED_RTO_HEADER,
     LocalWorkbookAdapter,
 )
-from insurance_rto_updater.models import ProcessingConfig, ProcessingResult
-from insurance_rto_updater.pipeline import run_processing_pipeline
-from insurance_rto_updater.sales_register import generate_sales_register
+from dealerops.models import ProcessingConfig, ProcessingResult
+from dealerops.pipeline import run_processing_pipeline
+from dealerops.sales_register import generate_sales_register
 
 # ---------------------------------------------------------------------------
 # Application constants

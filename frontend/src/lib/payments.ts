@@ -94,7 +94,7 @@ export function fieldsFor(sale: SaleRow, edits: PaymentEdits): PaymentFields {
 
 /**
  * Apply the stage's rules to one sale. Mirrors resolve_payment_writes in
- * insurance_rto_updater/domain/payments.py so the server never disagrees.
+ * dealerops/domain/payments.py so the server never disagrees.
  */
 export function evaluateSale(
   sale: SaleRow,

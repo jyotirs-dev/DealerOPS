@@ -1,12 +1,12 @@
 """
-Insurance + RTO Sales Updater
-=============================
-A modular pipeline that:
-  1. Extracts text from insurance / RTO bill images and PDFs (OCR).
-  2. Parses customer names and amounts from the extracted text.
-  3. Fuzzy-matches each bill to sales-sheet rows by customer name.
-  4. Writes matched amounts back into a local Excel workbook.
-  5. Generates a review CSV for ambiguous / failed cases.
+DealerOPS
+=========
+Backend for the dealership sales workbook stages:
+  1. Converts a raw invoice export into the Vehicle Sales Register.
+  2. Matches RTO and insurance bills (OCR + fuzzy names) to sales rows
+     and writes their amounts, with a review CSV for unclear cases.
+  3. Writes per-model accessory amounts.
+  4. Records down payment, outstanding and remarks per sale.
 
 Architecture
 ------------

@@ -16,8 +16,8 @@ from openpyxl import load_workbook
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from insurance_rto_updater.domain.normalization import normalize_text
-from insurance_rto_updater.models import AccessoryWrite, SheetData, SheetWritePlan
+from dealerops.domain.normalization import normalize_text
+from dealerops.models import AccessoryWrite, SheetData, SheetWritePlan
 
 
 FIXED_CUSTOMER_HEADER = "Contact Name"

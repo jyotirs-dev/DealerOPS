@@ -12,11 +12,11 @@ All functions are **side-effect-free** and trivially testable.
 """
 from __future__ import annotations
 
-from insurance_rto_updater.domain.normalization import (
+from dealerops.domain.normalization import (
     normalize_customer_name,
     normalize_text,
 )
-from insurance_rto_updater.models import (
+from dealerops.models import (
     Assignment,
     CellValueUpdate,
     ReviewRow,

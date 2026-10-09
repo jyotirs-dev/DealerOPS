@@ -10,8 +10,8 @@ from unittest.mock import patch
 from openpyxl import Workbook, load_workbook
 
 import app as app_module
-from insurance_rto_updater.domain.accessories import FIXED_ACCESSORIES_HEADERS
-from insurance_rto_updater.workbook import (
+from dealerops.domain.accessories import FIXED_ACCESSORIES_HEADERS
+from dealerops.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
     FIXED_RTO_HEADER,
@@ -116,7 +116,7 @@ class ApiTests(unittest.TestCase):
         workbook.save(buffer)
         return buffer.getvalue()
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_updates_and_returns_workbook(
         self,
         mocked_extract,
@@ -172,7 +172,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(worksheet.cell(row=2, column=2).value, 5400.0)
         self.assertEqual(worksheet.cell(row=3, column=3).value, 3700.0)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_updates_multiple_rows_from_insurance_report(
         self,
         mocked_extract,
@@ -224,7 +224,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(payload["rows"][1][1], 5491.0)
         self.assertEqual(payload["rows"][2][2], 3700.0)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_returns_review_rows_with_reason(
         self,
         mocked_extract,
@@ -256,7 +256,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(payload["reviewRows"][0]["billFile"], "insurance-one.pdf")
         self.assertEqual(payload["reviewRows"][0]["reason"], "NO_MATCH")
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_preserves_existing_rto_values_when_clear_disabled(
         self,
         mocked_extract,
@@ -297,7 +297,7 @@ class ApiTests(unittest.TestCase):
         worksheet = workbook[payload["sheetTitle"]]
         self.assertEqual(worksheet.cell(row=3, column=3).value, 1800)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_clears_only_rto_column_when_requested(
         self,
         mocked_extract,
@@ -340,7 +340,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(worksheet.cell(row=2, column=2).value, 5400)
         self.assertEqual(worksheet.cell(row=3, column=3).value, 3700.0)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_clears_only_insurance_column_when_requested(
         self,
         mocked_extract,
@@ -383,7 +383,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(worksheet.cell(row=2, column=2).value, 5400.0)
         self.assertEqual(worksheet.cell(row=3, column=3).value, 1800)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_process_endpoint_uses_filename_first_name_fallback(
         self,
         mocked_extract,
@@ -478,7 +478,7 @@ class ApiTests(unittest.TestCase):
         self.assertIn("downloadUrl", payload)
         self.assertIn("manualColumns", payload)
 
-    @patch("insurance_rto_updater.pipeline.extract_text_from_file")
+    @patch("dealerops.pipeline.extract_text_from_file")
     def test_edit_cell_endpoint_writes_flagged_value_into_workbook(
         self,
         mocked_extract,

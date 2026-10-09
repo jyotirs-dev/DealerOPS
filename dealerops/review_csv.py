@@ -17,7 +17,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
-from insurance_rto_updater.models import ReviewRow
+from dealerops.models import ReviewRow
 
 # Column order for the review CSV (matches the result.html template).
 _FIELDNAMES = [

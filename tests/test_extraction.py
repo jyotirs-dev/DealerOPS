@@ -9,7 +9,7 @@ from __future__ import annotations
 import unittest
 from decimal import Decimal
 
-from insurance_rto_updater.extraction.text_parser import (
+from dealerops.extraction.text_parser import (
     extract_customer,
     extract_final_amount,
     extract_insurance_report_rows,

@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping, Sequence
 
-from insurance_rto_updater.domain.normalization import normalize_text
-from insurance_rto_updater.models import AccessoryWrite, ModelGroup
+from dealerops.domain.normalization import normalize_text
+from dealerops.models import AccessoryWrite, ModelGroup
 
 FIXED_MODEL_HEADER = "Model Name"
 

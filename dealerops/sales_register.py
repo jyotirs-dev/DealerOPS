@@ -20,7 +20,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 
-from insurance_rto_updater.models import SalesRegisterResult
+from dealerops.models import SalesRegisterResult
 
 
 # ── Constants ─────────────────────────────────────────────────────────────────

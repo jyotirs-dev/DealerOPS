@@ -49,14 +49,14 @@ The application is split into a thin HTTP/UI layer and a domain-focused processi
 ```text
 app.py
 frontend/
-insurance_rto_updater/
+dealerops/
 tests/
 ```
 
 ### Backend layers
 
 ```text
-insurance_rto_updater/
+dealerops/
 ├── models.py
 ├── extraction/
 │   ├── file_router.py
@@ -130,7 +130,7 @@ frontend/src/
   - `GET /api/health`
 - Validates form inputs and file extensions
 - Creates per-job upload/output folders
-- Delegates business logic to `insurance_rto_updater`
+- Delegates business logic to `dealerops`
 
 ### `workbook.py`
 

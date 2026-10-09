@@ -14,8 +14,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from insurance_rto_updater.extraction.ocr import ocr_image
-from insurance_rto_updater.extraction.pdf import extract_pdf_text
+from dealerops.extraction.ocr import ocr_image
+from dealerops.extraction.pdf import extract_pdf_text
 
 
 def extract_text_from_file(path: Path) -> str:

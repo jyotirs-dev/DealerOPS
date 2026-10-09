@@ -6,6 +6,7 @@ from pathlib import Path
 import pandas as pd
 from openpyxl import load_workbook
 
+from dealerops.models import FormulaSettings
 from dealerops.sales_register import generate_sales_register
 
 
@@ -85,3 +86,31 @@ class TestSalesRegister(unittest.TestCase):
 
         # Verify filtered out row is not present (max row should be 2)
         self.assertEqual(ws.max_row, 2)
+
+    def test_generate_sales_register_uses_dealer_formula_settings(self) -> None:
+        input_excel = self.temp_path / "raw_invoices.xlsx"
+        pd.DataFrame([{
+            "Invoice Date": "2026-02-14",
+            "Invoice Number": "INV-001",
+            "Total Invoice Amount": 90000.0,
+            "Financer Name": "HDFC",
+            "Invoice Status": "Invoiced",
+        }]).to_excel(input_excel, index=False)
+        output_excel = self.temp_path / "output_register.xlsx"
+
+        generate_sales_register(
+            input_excel,
+            output_excel,
+            FormulaSettings(
+                helmet_deduction=999.5,
+                on_road_extra=150,
+                financed_dp_deduction=3000,
+                agent_commission=800,
+            ),
+        )
+
+        ws = load_workbook(output_excel)["Vehicle Sales Register"]
+        self.assertEqual(ws["K2"].value, "=J2-999.5")
+        self.assertEqual(ws["P2"].value, "=K2+L2+M2+N2-O2+150")
+        self.assertEqual(ws["S2"].value, "=IF(ISTEXT(Z2),(R2-3000),R2)")
+        self.assertEqual(ws["U2"].value, "=IF(ISTEXT(Z2),800,0)")

@@ -20,12 +20,10 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 
-from dealerops.models import SalesRegisterResult
+from dealerops.models import FormulaSettings, SalesRegisterResult
 
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-
-DEALER_NAME = "SHREE DURGA DARSHAN AUTOMOBILES"
 
 HEADERS = [
     "Invoice Date",
@@ -72,7 +70,6 @@ MANUAL_COLUMNS = [
 
 FONT_SIZE = 9
 GST_RATE = 0.18
-EX_SHOWROOM_DEDUCTION = 1099.72
 CHAR_WIDTH = 1.1
 
 
@@ -145,7 +142,7 @@ def _write_header_row(worksheet) -> None:  # type: ignore[no-untyped-def]
         cell.border = _thin_border()
 
 
-def _write_data_row(worksheet, row_data: pd.Series, excel_row: int) -> None:  # type: ignore[no-untyped-def, type-arg]
+def _write_data_row(worksheet, row_data: pd.Series, excel_row: int, settings: FormulaSettings) -> None:  # type: ignore[no-untyped-def, type-arg]
     """
     Write one invoice's values/formulas into `excel_row`.
 
@@ -185,8 +182,8 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int) -> None:  # 
     worksheet[f"J{excel_row}"] = _safe_value(row_data, "Total Invoice Amount")
     worksheet[f"J{excel_row}"].number_format = "0.00"
 
-    # K: Ex Showroom = J - 1099.72
-    worksheet[f"K{excel_row}"] = f"=J{excel_row}-{EX_SHOWROOM_DEDUCTION}"
+    # K: Ex Showroom = J - helmet deduction
+    worksheet[f"K{excel_row}"] = f"=J{excel_row}-{settings.helmet_deduction}"
     worksheet[f"K{excel_row}"].number_format = "0.00"
 
     # L: RTO + Agent fee — manual entry (blank)
@@ -200,9 +197,9 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int) -> None:  # 
     else:
         worksheet[f"O{excel_row}"] = None
 
-    # P: Expected On Road Price = K+L+M+N-O+200
+    # P: Expected On Road Price = K+L+M+N-O+on-road extra
     worksheet[f"P{excel_row}"] = (
-        f"=K{excel_row}+L{excel_row}+M{excel_row}+N{excel_row}-O{excel_row}+200"
+        f"=K{excel_row}+L{excel_row}+M{excel_row}+N{excel_row}-O{excel_row}+{settings.on_road_extra}"
     )
     worksheet[f"P{excel_row}"].number_format = "0.00"
 
@@ -214,9 +211,9 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int) -> None:  # 
 
     # R: Down Payment — manual entry (blank)
 
-    # S: Filed DP to Bank = IF(ISTEXT(Z), R-3500, R)
+    # S: Filed DP to Bank = IF(ISTEXT(Z), R-financed DP deduction, R)
     worksheet[f"S{excel_row}"] = (
-        f"=IF(ISTEXT(Z{excel_row}),(R{excel_row}-3500),R{excel_row})"
+        f"=IF(ISTEXT(Z{excel_row}),(R{excel_row}-{settings.financed_dp_deduction}),R{excel_row})"
     )
     worksheet[f"S{excel_row}"].number_format = "0.00"
 
@@ -224,8 +221,8 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int) -> None:  # 
     worksheet[f"T{excel_row}"] = f"=R{excel_row}-S{excel_row}-U{excel_row}"
     worksheet[f"T{excel_row}"].number_format = "0.00"
 
-    # U: Agent Commission = IF(ISTEXT(Z), 1000, 0)
-    worksheet[f"U{excel_row}"] = f"=IF(ISTEXT(Z{excel_row}),1000,0)"
+    # U: Agent Commission = IF(ISTEXT(Z), agent commission, 0)
+    worksheet[f"U{excel_row}"] = f"=IF(ISTEXT(Z{excel_row}),{settings.agent_commission},0)"
     worksheet[f"U{excel_row}"].number_format = "0.00"
 
     # V: Finance Disbursement — manual entry (blank)
@@ -285,6 +282,7 @@ def _autofit_column_widths(worksheet) -> None:  # type: ignore[no-untyped-def]
 def generate_sales_register(
     raw_path: Path,
     output_path: Path,
+    settings: FormulaSettings | None = None,
 ) -> SalesRegisterResult:
     """
     Read a raw invoice export and produce a styled Vehicle Sales Register.
@@ -295,11 +293,14 @@ def generate_sales_register(
         Path to the raw .xlsx file exported from the OEM / DMS system.
     output_path:
         Destination for the generated workbook.
+    settings:
+        Dealer-specific formula constants; defaults when omitted.
 
     Returns
     -------
     SalesRegisterResult with the output path, row count, and month/year.
     """
+    settings = settings or FormulaSettings()
     invoiced_rows = _load_invoiced_rows(raw_path)
     month_year = _detect_month_year(invoiced_rows)
 
@@ -311,7 +312,7 @@ def generate_sales_register(
 
     for row_position, row_data in invoiced_rows.iterrows():
         excel_row = int(row_position) + 2  # type: ignore[arg-type]  # +2: header row + 1-based indexing
-        _write_data_row(worksheet, row_data, excel_row)
+        _write_data_row(worksheet, row_data, excel_row, settings)
         _apply_row_styling(worksheet, excel_row)
 
     _autofit_column_widths(worksheet)

@@ -194,6 +194,21 @@ class SalesRegisterResult:
     manual_columns: list[str]
 
 
+@dataclass
+class FormulaSettings:
+    """
+    Dealer-specific constants baked into the register's formulas.
+
+    Defaults are the original dealer's terms.  The financed-sale fields apply
+    only when the row has a financer (column Z).
+    """
+
+    helmet_deduction: float = 1099.72      # K: Ex Showroom = J - this
+    on_road_extra: float = 200             # P: Expected On Road = K+L+M+N-O + this
+    financed_dp_deduction: float = 3500    # S: Filed DP = R - this
+    agent_commission: float = 1000         # U: Agent Commission
+
+
 # ---------------------------------------------------------------------------
 # Google Sheets data transfer objects
 # ---------------------------------------------------------------------------

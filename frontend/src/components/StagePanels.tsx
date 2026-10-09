@@ -271,56 +271,38 @@ export function UpdateStagePanel({
   );
 }
 
-type AccessoriesStagePanelProps = {
+const ENTRY_STAGE_HEADERS = {
+  accessories: [FIXED_HEADERS.customer, MODEL_HEADER, ACCESSORIES_HEADERS[0]],
+  payments: [
+    FIXED_HEADERS.customer,
+    DOWN_PAYMENT_HEADERS[0],
+    OUTSTANDING_HEADERS[0],
+    REMARKS_HEADERS[0],
+  ],
+};
+
+type EntryStagePanelProps = {
+  stageId: keyof typeof ENTRY_STAGE_HEADERS;
   workingFile: WorkingFile | null;
   workingFileError: string | null;
   onReplaceWorkingFile: (file: File | null) => void;
   children: ReactNode;
 };
 
-export function AccessoriesStagePanel({
+export function EntryStagePanel({
+  stageId,
   workingFile,
   workingFileError,
   onReplaceWorkingFile,
   children,
-}: AccessoriesStagePanelProps) {
+}: EntryStagePanelProps) {
   return (
     <section className="stage-card">
       <WorkingFileSection
-        idPrefix="accessories"
+        idPrefix={stageId}
         workingFile={workingFile}
         workingFileError={workingFileError}
-        targetHeaders={[FIXED_HEADERS.customer, MODEL_HEADER, ACCESSORIES_HEADERS[0]]}
-        onReplaceWorkingFile={onReplaceWorkingFile}
-      />
-
-      <div className="stage-divider" />
-
-      {children}
-    </section>
-  );
-}
-
-type PaymentsStagePanelProps = AccessoriesStagePanelProps;
-
-export function PaymentsStagePanel({
-  workingFile,
-  workingFileError,
-  onReplaceWorkingFile,
-  children,
-}: PaymentsStagePanelProps) {
-  return (
-    <section className="stage-card">
-      <WorkingFileSection
-        idPrefix="payments"
-        workingFile={workingFile}
-        workingFileError={workingFileError}
-        targetHeaders={[
-          FIXED_HEADERS.customer,
-          DOWN_PAYMENT_HEADERS[0],
-          OUTSTANDING_HEADERS[0],
-          REMARKS_HEADERS[0],
-        ]}
+        targetHeaders={ENTRY_STAGE_HEADERS[stageId]}
         onReplaceWorkingFile={onReplaceWorkingFile}
       />
 

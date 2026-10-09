@@ -7,9 +7,8 @@ import { RunResultPanel } from "./components/RunResultPanel";
 import { WorkflowStepper } from "./components/WorkflowStepper";
 import type { StepperStage } from "./components/WorkflowStepper";
 import {
-  AccessoriesStagePanel,
   ConvertStagePanel,
-  PaymentsStagePanel,
+  EntryStagePanel,
   PriorStageBar,
   StageHeader,
   UpdateStagePanel,
@@ -794,6 +793,16 @@ export default function App() {
     };
   }
 
+  function renderPriorStageBar(artifact: WorkflowArtifact | null) {
+    return artifact ? (
+      <PriorStageBar
+        artifact={artifact}
+        detail={describeArtifact(artifact)}
+        onOpen={() => setActiveStage(artifact.stage)}
+      />
+    ) : null;
+  }
+
   function buildPaymentsStage(): StepperStage {
     const label = STAGE_COPY.payments.railLabel;
     const { complete, total } = summarizePayments(saleRows, paymentEdits);
@@ -905,13 +914,7 @@ export default function App() {
 
     return (
       <>
-        {priorArtifact ? (
-          <PriorStageBar
-            artifact={priorArtifact}
-            detail={describeArtifact(priorArtifact)}
-            onOpen={() => setActiveStage(priorArtifact.stage)}
-          />
-        ) : null}
+        {renderPriorStageBar(priorArtifact)}
 
         <UpdateStagePanel
           stageId={stageId}
@@ -1007,23 +1010,10 @@ export default function App() {
 
         {activeStage === "accessories" ? (
           <>
-            {insuranceArtifact ?? rtoArtifact ?? convertArtifact ? (
-              <PriorStageBar
-                artifact={
-                  (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
-                }
-                detail={describeArtifact(
-                  (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!,
-                )}
-                onOpen={() =>
-                  setActiveStage(
-                    (insuranceArtifact ?? rtoArtifact ?? convertArtifact)!.stage,
-                  )
-                }
-              />
-            ) : null}
+            {renderPriorStageBar(insuranceArtifact ?? rtoArtifact ?? convertArtifact)}
 
-            <AccessoriesStagePanel
+            <EntryStagePanel
+              stageId="accessories"
               workingFile={workingFile}
               workingFileError={workingFileError}
               onReplaceWorkingFile={(file) => {
@@ -1051,7 +1041,7 @@ export default function App() {
                   void handleApplyAccessories();
                 }}
               />
-            </AccessoriesStagePanel>
+            </EntryStagePanel>
 
             {accessoriesArtifact ? (
               <RunResultPanel
@@ -1068,24 +1058,12 @@ export default function App() {
 
         {activeStage === "payments" ? (
           <>
-            {accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact ? (
-              <PriorStageBar
-                artifact={
-                  (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
-                }
-                detail={describeArtifact(
-                  (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!,
-                )}
-                onOpen={() =>
-                  setActiveStage(
-                    (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
-                      .stage,
-                  )
-                }
-              />
-            ) : null}
+            {renderPriorStageBar(
+              accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact,
+            )}
 
-            <PaymentsStagePanel
+            <EntryStagePanel
+              stageId="payments"
               workingFile={workingFile}
               workingFileError={workingFileError}
               onReplaceWorkingFile={(file) => {
@@ -1115,7 +1093,7 @@ export default function App() {
                   columns to record payments.
                 </p>
               )}
-            </PaymentsStagePanel>
+            </EntryStagePanel>
 
             {paymentsArtifact ? (
               <RunResultPanel

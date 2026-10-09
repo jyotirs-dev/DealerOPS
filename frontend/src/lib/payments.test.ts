@@ -91,12 +91,12 @@ describe("evaluateSale", () => {
 });
 
 describe("summarizePayments", () => {
-  it("counts complete, error and outstanding sales and collects entries", () => {
+  it("counts complete and error sales and collects entries", () => {
     const sales = buildSaleRows(preview);
     const summary = summarizePayments(sales, {
       2: { downPayment: "1000", outstanding: "50" },
     });
-    expect(summary).toMatchObject({ total: 2, complete: 1, errors: 1, withOutstanding: 1 });
+    expect(summary).toMatchObject({ total: 2, complete: 1, errors: 1 });
     expect(summary.entries.map((entry) => entry.rowNumber)).toEqual([3]);
   });
 });

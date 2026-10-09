@@ -9,6 +9,7 @@ rules can be tested without a workbook and mirrored in the browser.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Iterable, Mapping
 
 from insurance_rto_updater.models import PaymentWrite
@@ -31,7 +32,7 @@ def _amount(value: Any, row_index: int, label: str) -> float:
     except (TypeError, ValueError) as exc:
         raise ValueError(f"Row {row_index} needs a numeric {label}.") from exc
     # float("nan") / float("inf") parse but are not payable amounts.
-    if amount != amount or amount in (float("inf"), float("-inf")):
+    if not math.isfinite(amount):
         raise ValueError(f"Row {row_index} needs a numeric {label}.")
     if amount < 0:
         raise ValueError(f"Row {row_index} cannot take a negative {label}.")

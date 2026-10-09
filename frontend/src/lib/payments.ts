@@ -126,11 +126,7 @@ export function evaluateSale(
     issues.downPayment = "Enter the down payment";
   }
 
-  if (
-    Object.keys(issues).length > 0
-    || downPayment === null
-    || Number.isNaN(outstanding)
-  ) {
+  if (Object.keys(issues).length > 0 || downPayment === null) {
     return { status: "error", issues, hasOutstanding, entry: null };
   }
 
@@ -148,7 +144,6 @@ export type PaymentsSummary = {
   total: number;
   complete: number;
   errors: number;
-  withOutstanding: number;
   entries: PaymentEntry[];
 };
 
@@ -160,7 +155,6 @@ export function summarizePayments(
     total: sales.length,
     complete: 0,
     errors: 0,
-    withOutstanding: 0,
     entries: [],
   };
 
@@ -172,9 +166,6 @@ export function summarizePayments(
     if (evaluation.status === "complete" && evaluation.entry) {
       summary.complete += 1;
       summary.entries.push(evaluation.entry);
-      if (evaluation.hasOutstanding) {
-        summary.withOutstanding += 1;
-      }
     }
   });
 

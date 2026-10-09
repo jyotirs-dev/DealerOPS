@@ -251,3 +251,29 @@ Total Amount     16789
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PriceListExtractionTests(unittest.TestCase):
+    # Verbatim PyMuPDF output shape from the Oct 2026 dealer price list.
+    TEXT = (
+        "MODEL NAME\n EX \nSHOW \nINS.\nRTO\nAcc.\nON ROAD FINANCE \nPRICE\n"
+        "HF DLX SLF CST BLK \n59999\n5567\n5364\n370 72050\n72950\n"
+        "DESTINY 110\n76200\n5709\n6822\n2969 92450\n93350\n"
+        "Price List as on  01/10/2026 ( UPDATE EX.SHOWROOM )\n"
+        "100\xa0CC\xa0SEGMENT\xa0\n"
+    )
+
+    def test_extracts_model_and_accessories_column(self):
+        from dealerops.extraction.text_parser import extract_price_list_rows
+
+        rows = extract_price_list_rows(self.TEXT)
+        self.assertEqual(
+            [(row.model, row.accessories) for row in rows],
+            [("HF DLX SLF CST BLK", 370.0), ("DESTINY 110", 2969.0)],
+        )
+
+    def test_reads_a_row_printed_on_one_line(self):
+        from dealerops.extraction.text_parser import extract_price_list_rows
+
+        rows = extract_price_list_rows("HF DLX PRO 70258 5656 6341 1775 84780 85680")
+        self.assertEqual([(r.model, r.accessories) for r in rows], [("HF DLX PRO", 1775.0)])

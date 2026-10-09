@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 from dealerops.domain.accessories import (
     FIXED_ACCESSORIES_HEADERS,
     group_rows_by_model,
+    match_price_list,
     resolve_accessory_writes,
 )
 from dealerops.domain.payments import (
@@ -29,6 +30,8 @@ from dealerops.domain.payments import (
     FIXED_REMARKS_HEADERS,
     resolve_payment_writes,
 )
+from dealerops.extraction.file_router import extract_text_from_file
+from dealerops.extraction.text_parser import extract_price_list_rows
 from dealerops.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
@@ -432,6 +435,40 @@ def apply_accessories():  # type: ignore[no-untyped-def]
             "rowsUpdated": rows_updated,
             "modelsUpdated": models_updated,
             "downloadUrl": f"/download/{job_id}/{updated_workbook_name}",
+        })
+
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Unexpected server error: {exc}"}), 500
+
+
+@app.post("/api/accessories/price-list")
+def match_accessories_price_list():  # type: ignore[no-untyped-def]
+    """Read Acc. amounts from a dealer price-list PDF for each register model."""
+    try:
+        raw_models = request.form.get("models", "")
+        try:
+            models = json.loads(raw_models) if raw_models else []
+        except json.JSONDecodeError as exc:
+            raise ValueError("models must be valid JSON.") from exc
+        if not isinstance(models, list) or not all(isinstance(m, str) for m in models):
+            raise ValueError("models must be a list of model names.")
+
+        saved = _save_uploaded_files(
+            [request.files.get("priceList")],
+            UPLOAD_ROOT / uuid.uuid4().hex / "price_list",
+            {".pdf"},
+        )
+        if not saved:
+            raise ValueError("Upload the price list PDF.")
+
+        rows = extract_price_list_rows(extract_text_from_file(saved[0]))
+        if not rows:
+            raise ValueError("No model rows with an Acc. column were found in that PDF.")
+
+        return jsonify({
+            "matches": [asdict(match_price_list(model, rows)) for model in models],
         })
 
     except ValueError as exc:

@@ -67,6 +67,13 @@ export type AccessoriesResponse = {
   downloadUrl: string;
 };
 
+/** Mirrors PriceListMatch in dealerops/models.py. */
+export type PriceListMatch = {
+  amount: number | null;
+  source: string | null;
+  options: Array<{ model: string; accessories: number }>;
+};
+
 export type PaymentsResponse = {
   jobId: string;
   sheetTitle: string;

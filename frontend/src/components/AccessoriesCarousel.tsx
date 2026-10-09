@@ -7,10 +7,12 @@ import {
   resolveEntries,
 } from "../lib/accessories";
 import type { ModelGroup } from "../lib/accessories";
+import type { PriceListMatch } from "../workflowTypes";
 import { ArrowRightIcon, ChevronLeftIcon } from "./icons";
 
 type AccessoriesCarouselProps = {
   groups: ModelGroup[];
+  priceListMatches: Record<string, PriceListMatch>;
   groupValues: Record<string, string>;
   overrides: Record<number, string>;
   isApplying: boolean;
@@ -35,6 +37,7 @@ function isFilled(
 
 export function AccessoriesCarousel({
   groups,
+  priceListMatches,
   groupValues,
   overrides,
   isApplying,
@@ -75,6 +78,7 @@ export function AccessoriesCarousel({
     (rowNumber) => parseAmount(overrides[rowNumber] ?? "") !== null,
   ).length;
   const bikeCount = group.rowNumbers.length;
+  const priceListMatch = priceListMatches[group.key];
   const alreadyFilled = group.existingValues.filter(
     (value) => value !== null,
   ).length;
@@ -185,6 +189,30 @@ export function AccessoriesCarousel({
             </p>
           )}
 
+          {priceListMatch?.source ? (
+            <p className="accessories-applies-note">
+              Price list: {priceListMatch.source} · ₹
+              {formatAmount(priceListMatch.amount ?? 0)}
+            </p>
+          ) : null}
+          {priceListMatch?.options.length ? (
+            <div className="accessories-applies-note">
+              Price list variants disagree — pick one:
+              {priceListMatch.options.map((option) => (
+                <button
+                  key={option.model}
+                  type="button"
+                  className="link-button"
+                  onClick={() =>
+                    onGroupValueChange(group.key, String(option.accessories))
+                  }
+                >
+                  {option.model} · ₹{formatAmount(option.accessories)}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           <div className="accessories-group-list">
             <button
               type="button"
@@ -225,18 +253,19 @@ export function AccessoriesCarousel({
             ) : null}
           </div>
 
-          <div className="accessories-card-actions">
-            <button
-              type="button"
-              className="secondary-button"
-              disabled={safeCursor === groups.length - 1}
-              onClick={() => move(1)}
-            >
-              Save and next
-              <ArrowRightIcon />
-            </button>
-            <span className="process-note">Enter to advance</span>
-          </div>
+          {safeCursor < groups.length - 1 ? (
+            <div className="accessories-card-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => move(1)}
+              >
+                Save and next
+                <ArrowRightIcon />
+              </button>
+              <span className="process-note">Enter to advance</span>
+            </div>
+          ) : null}
         </div>
 
         <button

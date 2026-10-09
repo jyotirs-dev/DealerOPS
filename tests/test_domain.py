@@ -350,6 +350,50 @@ class AccessoryWriteTests(unittest.TestCase):
             resolve_accessory_writes([{"rowNumber": 2, "value": -5}], row_count=3)
 
 
+
+class PriceListMatchTests(unittest.TestCase):
+    def _rows(self):
+        from dealerops.models import PriceListRow
+
+        return [
+            PriceListRow("HF DLX PRO", 1775.0),
+            PriceListRow("HF DLX SLF CST BLK", 370.0),
+            PriceListRow("Splendor+ Cast self", 1775.0),
+            PriceListRow("Spl + Cast self FLEX FUEL", 1775.0),
+            PriceListRow("NEW Super Spl. Xtec 2.O", 1850.0),
+            PriceListRow("DESTINY 110", 2969.0),
+            PriceListRow("DESTINY 110 DISK BRAKE", 3100.0),
+        ]
+
+    def test_uses_the_amount_when_every_variant_agrees(self):
+        from dealerops.domain.accessories import match_price_list
+
+        match = match_price_list("SPLENDOR +", self._rows())
+        self.assertEqual(match.amount, 1775.0)
+        self.assertEqual(match.options, [])
+
+    def test_lists_options_when_variants_disagree(self):
+        from dealerops.domain.accessories import match_price_list
+
+        match = match_price_list("HF DELUXE", self._rows())
+        self.assertIsNone(match.amount)
+        self.assertEqual([row.accessories for row in match.options], [1775.0, 370.0])
+
+    def test_expands_abbreviations_and_prefers_an_exact_name(self):
+        from dealerops.domain.accessories import match_price_list
+
+        self.assertEqual(match_price_list("SUPER SPLENDOR XTEC 2.0", self._rows()).amount, 1850.0)
+        self.assertEqual(match_price_list("DESTINY 110", self._rows()).amount, 2969.0)
+
+    def test_returns_nothing_for_an_unknown_or_blank_model(self):
+        from dealerops.domain.accessories import match_price_list
+
+        for model in ("PLEASURE+", ""):
+            match = match_price_list(model, self._rows())
+            self.assertIsNone(match.amount)
+            self.assertEqual(match.options, [])
+
+
 if __name__ == "__main__":
     unittest.main()
 

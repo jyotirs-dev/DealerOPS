@@ -30,7 +30,7 @@ from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
 
 from dealerops.domain.normalization import normalize_text
-from dealerops.models import BillParseResult
+from dealerops.models import BillParseResult, PriceListRow
 
 logger = logging.getLogger(__name__)
 
@@ -793,3 +793,42 @@ def extract_pay_in_slip_rows(
         for serial_number, record in enumerate(records, start=1)
     ]
 
+
+
+# ---------------------------------------------------------------------------
+# Dealer price list (accessories stage)
+# ---------------------------------------------------------------------------
+
+# Name, then EX SHOW / INS. / RTO / Acc. / ON ROAD / FINANCE PRICE.  Ex-showroom
+# is always 5+ digits, which stops a name like "DESTINY 110" losing its "110".
+_PRICE_LIST_ROW_RE = re.compile(
+    r"^(?P<model>.*?[A-Za-z].*?)\s+\d{5,}\s+\d+\s+\d+\s+(?P<acc>\d+)\s+\d+\s+\d+$"
+)
+
+
+def extract_price_list_rows(text: str) -> list[PriceListRow]:
+    """
+    Read every model row and its Acc. amount from price-list PDF text.
+
+    PyMuPDF splits a row's cells across lines, so a line with letters starts
+    a new record and the number-only lines after it join that record.
+    Headings and footer notes never end in six numbers, so they drop out.
+    """
+    records: list[str] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if re.search(r"[A-Za-z]", line) or not records:
+            records.append(line)
+        else:
+            records[-1] += " " + line
+
+    rows: list[PriceListRow] = []
+    for record in records:
+        match = _PRICE_LIST_ROW_RE.match(" ".join(record.split()))
+        if match:
+            rows.append(
+                PriceListRow(model=match["model"], accessories=float(match["acc"]))
+            )
+    return rows

@@ -1937,3 +1937,7 @@ input:focus-visible {
     flex: 1 1 100%;
   }
 }
+
+.price-list-upload {
+  margin-bottom: 16px;
+}

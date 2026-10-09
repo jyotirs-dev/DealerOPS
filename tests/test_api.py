@@ -636,6 +636,37 @@ class AccessoriesApiTests(_JobDirsTestCase):
         self.assertEqual(response.status_code, 400)
 
 
+    @patch("app.extract_text_from_file")
+    def test_price_list_endpoint_matches_each_model(self, mock_extract) -> None:
+        mock_extract.return_value = (
+            "Splendor+ Cast self \n78309\n5727\n6989\n1775 93550\n94450\n"
+        )
+        response = self.client.post(
+            "/api/accessories/price-list",
+            data={
+                "priceList": (io.BytesIO(b"%PDF"), "prices.pdf"),
+                "models": '["Splendor Plus", "Passion Pro"]',
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 200)
+        matches = response.get_json()["matches"]
+        self.assertEqual(matches[0]["amount"], 1775.0)
+        self.assertEqual(matches[0]["source"], "Splendor+ Cast self")
+        self.assertIsNone(matches[1]["amount"])
+
+    def test_price_list_endpoint_rejects_a_non_pdf(self) -> None:
+        response = self.client.post(
+            "/api/accessories/price-list",
+            data={
+                "priceList": (io.BytesIO(b"x"), "prices.xlsx"),
+                "models": '["Splendor Plus"]',
+            },
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 400)
+
+
 if __name__ == "__main__":
     unittest.main()
 

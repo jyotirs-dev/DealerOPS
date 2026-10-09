@@ -9,6 +9,7 @@ This module answers the two questions that requires:
 
   1. Which rows belong to which model?      → ``group_rows_by_model``
   2. Is this set of typed amounts writable? → ``resolve_accessory_writes``
+  3. What does the dealer price list say?   → ``match_price_list``
 
 Both are **pure** — no file or network access — so the grouping rule can
 be tested without a workbook, and the browser can mirror it to build the
@@ -16,10 +17,11 @@ same groups client-side before anything is sent to the server.
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable, Mapping, Sequence
 
 from dealerops.domain.normalization import normalize_text
-from dealerops.models import AccessoryWrite, ModelGroup
+from dealerops.models import AccessoryWrite, ModelGroup, PriceListMatch, PriceListRow
 
 FIXED_MODEL_HEADER = "Model Name"
 
@@ -145,3 +147,51 @@ def resolve_accessory_writes(
         AccessoryWrite(row_index=row_index, amount=resolved[row_index])
         for row_index in sorted(resolved)
     ]
+
+
+# The price list abbreviates what the register spells out.
+_PRICE_LIST_ALIASES = {"dlx": "deluxe", "spl": "splendor"}
+
+
+def _model_tokens(value: str) -> frozenset[str]:
+    """
+    Order-free word set for comparing register and price-list model names.
+
+    "+" becomes "plus" so "Splendor+" never matches "Super Splendor", and
+    "2.O" (letter O, as the PDF prints it) reads as "2.0".
+
+    >>> sorted(_model_tokens("NEW Super Spl. Xtec  2.O"))
+    ['0', '2', 'new', 'splendor', 'super', 'xtec']
+    """
+    value = re.sub(r"(\d)\.o\b", r"\1.0", value, flags=re.IGNORECASE)
+    value = value.replace("+", " plus ")
+    return frozenset(
+        _PRICE_LIST_ALIASES.get(token, token)
+        for token in normalize_text(value).split()
+    )
+
+
+def match_price_list(model: str, rows: Sequence[PriceListRow]) -> PriceListMatch:
+    """
+    Find the accessories amount for one register model.
+
+    A price-list row matches when it contains every word of *model*.  An
+    exact word-set match wins outright; otherwise the amount is used only
+    when all matching rows agree, and disagreeing rows come back as
+    ``options`` so the user picks rather than the code guessing.
+    """
+    wanted = _model_tokens(model)
+    if not wanted:
+        return PriceListMatch()
+
+    candidates = [row for row in rows if wanted <= _model_tokens(row.model)]
+    exact = [row for row in candidates if _model_tokens(row.model) == wanted]
+    if exact:
+        candidates = exact
+
+    if candidates and len({row.accessories for row in candidates}) == 1:
+        return PriceListMatch(
+            amount=candidates[0].accessories,
+            source=", ".join(row.model for row in candidates),
+        )
+    return PriceListMatch(options=candidates)

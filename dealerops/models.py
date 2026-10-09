@@ -273,6 +273,29 @@ class AccessoryWrite:
     amount: float
 
 
+@dataclass
+class PriceListRow:
+    """One model line of the dealer price-list PDF and its Acc. column."""
+
+    model: str
+    accessories: float
+
+
+@dataclass
+class PriceListMatch:
+    """
+    What the price list says about one register model.
+
+    ``amount``/``source`` are set only when every matching price-list row
+    agrees on the accessories amount; otherwise ``options`` lists the
+    disagreeing rows for the user to pick from (empty when nothing matched).
+    """
+
+    amount: float | None = None
+    source: str | None = None
+    options: list[PriceListRow] = field(default_factory=list)
+
+
 # ---------------------------------------------------------------------------
 # Payments stage
 # ---------------------------------------------------------------------------

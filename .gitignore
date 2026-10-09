@@ -17,6 +17,7 @@ frontend/vite.config.d.ts
 # App data / generated
 uploads/
 outputs/
+sampledata/
 
 # Editor / OS
 .DS_Store

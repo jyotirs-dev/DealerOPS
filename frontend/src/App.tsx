@@ -14,6 +14,7 @@ import {
   UpdateStagePanel,
 } from "./components/StagePanels";
 import { AccessoriesCarousel } from "./components/AccessoriesCarousel";
+import { PriceListUpload } from "./components/PriceListUpload";
 import { PaymentsForm } from "./components/PaymentsForm";
 import { buildModelGroups, resolveEntries } from "./lib/accessories";
 import {
@@ -28,6 +29,7 @@ import {
 } from "./components/ExtractionSettingsDrawer";
 import type {
   AccessoriesResponse,
+  PriceListMatch,
   PaymentsResponse,
   ProcessResponse,
   ReviewRow,
@@ -218,6 +220,9 @@ export default function App() {
   >({});
   const [accessoryOverrides, setAccessoryOverrides] = useState<
     Record<number, string>
+  >({});
+  const [priceListMatches, setPriceListMatches] = useState<
+    Record<string, PriceListMatch>
   >({});
   const [accessoriesError, setAccessoriesError] = useState<string | null>(null);
   const [isApplyingAccessories, setIsApplyingAccessories] = useState(false);
@@ -1020,8 +1025,25 @@ export default function App() {
                 void handleReplaceWorkingFile(file);
               }}
             >
+              <PriceListUpload
+                groups={modelGroups}
+                onMatched={(matches) => {
+                  setPriceListMatches(matches);
+                  // Only blank models take the price-list amount; typed ones win.
+                  setAccessoryValues((current) => {
+                    const next = { ...current };
+                    Object.entries(matches).forEach(([key, match]) => {
+                      if (match.amount !== null && !(next[key] ?? "").trim()) {
+                        next[key] = String(match.amount);
+                      }
+                    });
+                    return next;
+                  });
+                }}
+              />
               <AccessoriesCarousel
                 groups={modelGroups}
+                priceListMatches={priceListMatches}
                 groupValues={accessoryValues}
                 overrides={accessoryOverrides}
                 isApplying={isApplyingAccessories}

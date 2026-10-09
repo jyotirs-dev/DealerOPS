@@ -1,5 +1,5 @@
 """
-test_validation.py – Unit tests for the validation/comparator module
+test_write_plan.py – Unit tests for the write_plan module
 =====================================================================
 Tests header lookup, sales-row building, and write-plan construction.
 All functions under test are pure.
@@ -10,7 +10,7 @@ import unittest
 from decimal import Decimal
 
 from insurance_rto_updater.models import Assignment
-from insurance_rto_updater.validation.comparator import (
+from insurance_rto_updater.write_plan import (
     build_sales_rows,
     build_sheet_write_plan,
     find_header_indices,

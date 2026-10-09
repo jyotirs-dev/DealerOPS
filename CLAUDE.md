@@ -66,15 +66,14 @@ insurance_rto_updater/
 │   ├── normalization.py        #   name/text normalization used before any comparison
 │   ├── matching.py             #   fuzzy score of parsed name vs. every sales row (rapidfuzz, else SequenceMatcher)
 │   ├── assignment.py           #   accepts one strong match, sends ambiguous cases to review, dup detection
-│   └── amounts.py              #   RTO bills get a fixed ₹500 agent fee added before writing
-├── validation/comparator.py    # maps headers -> column indices, builds SheetWritePlan, preserves existing cells
-├── integrations/
-│   ├── local_workbook.py       #   ACTIVE adapter: openpyxl read/write of .xlsx/.xlsm via fixed-header lookup
-│   └── google_sheets.py        #   legacy, not wired into any live HTTP route — do not assume it runs
-├── orchestration/pipeline.py   # coordinates extraction -> matching -> conflict detection -> write plan -> review CSV
-└── output/
-    ├── csv_writer.py           #   writes review_conflicts.csv
-    └── sales_register.py       #   generates the styled Vehicle Sales Register workbook
+│   ├── amounts.py              #   RTO bills get a fixed ₹500 agent fee added before writing
+│   ├── accessories.py          #   per-model accessory amounts -> row writes
+│   └── payments.py             #   down payment / outstanding / remark validation
+├── write_plan.py               # maps headers -> column indices, builds SheetWritePlan, preserves existing cells
+├── workbook.py                 # openpyxl read/write of .xlsx/.xlsm via fixed-header lookup
+├── pipeline.py                 # coordinates extraction -> matching -> conflict detection -> write plan -> review CSV
+├── review_csv.py               # writes review_conflicts.csv
+└── sales_register.py           # generates the styled Vehicle Sales Register workbook
 
 frontend/src/
 ├── App.tsx                     # owns nearly all UI state/behavior for both app modes (updater, sales-register)
@@ -85,7 +84,7 @@ frontend/src/
 
 ### Request flows
 
-**Workbook updater** (`POST /api/process`): browser validates headers and previews the workbook locally first → Flask saves uploads to a per-job directory → `LocalWorkbookAdapter` loads the worksheet identified by fixed headers (`Contact Name`, `Insurance`, `(RTO+ Agent fee 500)`) → `orchestration/pipeline.py` extracts text, parses amounts, adjusts for bill type, matches bills to rows, detects conflicts, preserves existing values when `clear_existing` is off, builds a `SheetWritePlan`, writes `review_conflicts.csv` → Flask applies the plan to a workbook copy and returns summary + preview + download URLs.
+**Workbook updater** (`POST /api/process`): browser validates headers and previews the workbook locally first → Flask saves uploads to a per-job directory → `LocalWorkbookAdapter` loads the worksheet identified by fixed headers (`Contact Name`, `Insurance`, `(RTO+ Agent fee 500)`) → `pipeline.py` extracts text, parses amounts, adjusts for bill type, matches bills to rows, detects conflicts, preserves existing values when `clear_existing` is off, builds a `SheetWritePlan`, writes `review_conflicts.csv` → Flask applies the plan to a workbook copy and returns summary + preview + download URLs.
 
 **Sales register** (`POST /api/generate-sales-register`): Flask saves the raw invoice export → `generate_sales_register()` reads it with pandas, filters to invoiced rows, writes a new styled workbook with formulas and manual-entry columns left blank → Flask returns the download URL and a summary.
 
@@ -93,7 +92,7 @@ The active worksheet is always located by scanning for its fixed header row, nev
 
 ## Code style & conventions
 
-- **Python**: dataclasses (in `models.py`) as the shared vocabulary between layers — extend these rather than passing loose dicts/tuples across module boundaries. `domain/` modules are pure business logic with no file/network I/O; I/O lives in `extraction/`, `integrations/`, and `output/`. New parsing/matching rules belong in `domain/` or `extraction/text_parser.py`, not in `orchestration/pipeline.py` or `app.py`.
+- **Python**: dataclasses (in `models.py`) as the shared vocabulary between layers — extend these rather than passing loose dicts/tuples across module boundaries. `domain/` modules are pure business logic with no file/network I/O; I/O lives in `extraction/`, `workbook.py`, `review_csv.py`, and `sales_register.py`. New parsing/matching rules belong in `domain/` or `extraction/text_parser.py`, not in `pipeline.py` or `app.py`.
 - **Frontend**: TypeScript with React function components. `lib/workbook.ts` is the sole place that touches `xlsx`/`hyperformula` parsing — reuse it for any new preview logic instead of re-parsing workbooks elsewhere. UI composition lives in `components/`; avoid growing `App.tsx` further where a piece can be extracted.
 - Match existing formatting in the file you're editing (no enforced linter/formatter in either stack).
 

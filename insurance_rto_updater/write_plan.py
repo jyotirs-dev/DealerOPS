@@ -1,5 +1,5 @@
 """
-comparator.py – Compare extracted data with sheet data
+write_plan.py – Compare extracted data with sheet data
 =======================================================
 Deterministic, pure functions that highlight mismatches between
 bill extractions and the Google Sheet's current state.

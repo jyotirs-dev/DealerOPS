@@ -29,15 +29,15 @@ from insurance_rto_updater.domain.payments import (
     FIXED_REMARKS_HEADERS,
     resolve_payment_writes,
 )
-from insurance_rto_updater.integrations.local_workbook import (
+from insurance_rto_updater.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
     FIXED_RTO_HEADER,
     LocalWorkbookAdapter,
 )
 from insurance_rto_updater.models import ProcessingConfig, ProcessingResult
-from insurance_rto_updater.orchestration.pipeline import run_processing_pipeline
-from insurance_rto_updater.output.sales_register import generate_sales_register
+from insurance_rto_updater.pipeline import run_processing_pipeline
+from insurance_rto_updater.sales_register import generate_sales_register
 
 # ---------------------------------------------------------------------------
 # Application constants

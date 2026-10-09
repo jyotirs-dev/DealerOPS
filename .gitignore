@@ -9,6 +9,10 @@ __pycache__/
 frontend/node_modules/
 frontend/dist/
 frontend/coverage/
+# tsc -b emits these from vite.config.ts and the tsconfig project references
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 
 # App data / generated
 uploads/

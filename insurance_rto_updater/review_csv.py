@@ -1,5 +1,5 @@
 """
-csv_writer.py – Review CSV generation
+review_csv.py – Review CSV generation
 ======================================
 Writes the list of ``ReviewRow`` records to a CSV file that the user
 can download and inspect.

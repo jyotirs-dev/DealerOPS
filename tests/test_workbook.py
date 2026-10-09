@@ -6,7 +6,7 @@ from pathlib import Path
 
 from openpyxl import Workbook, load_workbook
 
-from insurance_rto_updater.integrations.local_workbook import (
+from insurance_rto_updater.workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
     FIXED_RTO_HEADER,

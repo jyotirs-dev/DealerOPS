@@ -68,16 +68,11 @@ insurance_rto_updater/
 │   ├── assignment.py
 │   ├── matching.py
 │   └── normalization.py
-├── validation/
-│   └── comparator.py
-├── integrations/
-│   ├── local_workbook.py
-│   └── google_sheets.py
-├── orchestration/
-│   └── pipeline.py
-└── output/
-    ├── csv_writer.py
-    └── sales_register.py
+├── write_plan.py
+├── workbook.py
+├── pipeline.py
+├── review_csv.py
+└── sales_register.py
 ```
 
 ### Frontend layers
@@ -99,7 +94,7 @@ frontend/src/
 2. The browser posts the workbook and bill files to `POST /api/process`.
 3. Flask saves the uploads into a per-job directory.
 4. `LocalWorkbookAdapter` loads the target worksheet and exposes header/data rows to the pipeline.
-5. The orchestration pipeline:
+5. The pipeline:
    - extracts text from PDFs or images
    - parses customer names and amounts
    - adjusts amounts by bill type
@@ -137,7 +132,7 @@ frontend/src/
 - Creates per-job upload/output folders
 - Delegates business logic to `insurance_rto_updater`
 
-### `integrations/local_workbook.py`
+### `workbook.py`
 
 This is the active workbook adapter used by the web app.
 
@@ -149,7 +144,7 @@ Responsibilities:
 - Apply `SheetWritePlan` updates back into the workbook
 - Return workbook previews for API responses
 
-### `orchestration/pipeline.py`
+### `pipeline.py`
 
 This is the main coordinator for bill processing.
 
@@ -208,9 +203,9 @@ This layer contains the business rules.
 - `amounts.py`
   - Adds the fixed `₹500` agent fee to RTO bill amounts before writing
 
-### `validation/comparator.py`
+### `write_plan.py`
 
-Despite the name, this module is really the deterministic workbook-write planner.
+The deterministic workbook-write planner.
 
 Responsibilities:
 
@@ -219,13 +214,14 @@ Responsibilities:
 - Prevent overwriting existing Insurance / RTO values when `clear_existing` is off
 - Produce the final `SheetWritePlan`
 
-### `output/`
+### `review_csv.py`
 
-- `csv_writer.py`
-  - Writes the review/conflict CSV consumed by the UI
-- `sales_register.py`
-  - Generates the formatted Vehicle Sales Register workbook
-  - Applies styles, formulas, widths, and manual-entry columns
+- Writes the review/conflict CSV consumed by the UI
+
+### `sales_register.py`
+
+- Generates the formatted Vehicle Sales Register workbook
+- Applies styles, formulas, widths, and manual-entry columns
 
 ## Frontend Walkthrough
 
@@ -412,9 +408,3 @@ npm run test
 - RTO amounts get `₹500` added before writing.
 - When `clear_existing` is off, existing Insurance / RTO cell values are preserved and the skipped updates are sent to review instead.
 - Some insurance uploads can expand into multiple parsed entries, such as MIS reports.
-
-## Repository Notes
-
-- `integrations/google_sheets.py` is present but not part of the current HTTP workflow.
-- `codebase_walkthrough.md` documents the older Google Sheets-centric shape of the project and may lag behind the live implementation.
-- The tests reflect the current workbook-first behavior more accurately than the old narrative docs.

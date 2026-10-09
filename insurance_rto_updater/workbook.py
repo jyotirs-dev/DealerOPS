@@ -1,5 +1,5 @@
 """
-local_workbook.py – Local Excel workbook read / write adapter
+workbook.py – Local Excel workbook read / write adapter
 ==============================================================
 Loads a local workbook, finds the first worksheet with the fixed sales-sheet
 headers, exposes its data to the processing pipeline, and applies the
@@ -241,30 +241,9 @@ class LocalWorkbookAdapter:
 
         Returns the number of cells written.
         """
-        worksheet = self._resolve_worksheet()
-        header_row = self._header_row(worksheet)
-        target_keys = [normalize_text(name) for name in header_names]
-        col_index = next(
-            (
-                idx
-                for idx, cell in enumerate(header_row, start=1)
-                if normalize_text(cell) in target_keys
-            ),
-            None,
+        return self.write_values_by_header(
+            header_names, [(write.row_index, write.amount) for write in writes]
         )
-        if col_index is None:
-            raise ValueError(
-                "Header not found in sheet: " + " / ".join(header_names)
-            )
-
-        for write in writes:
-            if write.row_index < 2:
-                raise ValueError("Row index must target a data row (>= 2).")
-            worksheet.cell(row=write.row_index, column=col_index).value = (
-                write.amount
-            )
-
-        return len(writes)
 
     def write_values_by_header(
         self,
@@ -274,9 +253,6 @@ class LocalWorkbookAdapter:
         """
         Write arbitrary values (numbers or text) as ``(row_index, value)``
         pairs into the first column matching *header_names*.
-
-        Same column resolution and row guard as ``write_cells_by_header``,
-        which stays numeric-only for the accessories stage.
 
         Returns the number of cells written.
         """

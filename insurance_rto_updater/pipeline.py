@@ -42,8 +42,8 @@ from insurance_rto_updater.models import (
     SalesRow,
     SheetWritePlan,
 )
-from insurance_rto_updater.output.csv_writer import write_review_csv
-from insurance_rto_updater.validation.comparator import (
+from insurance_rto_updater.review_csv import write_review_csv
+from insurance_rto_updater.write_plan import (
     build_sales_rows,
     build_sheet_write_plan,
     find_header_indices,

@@ -17,8 +17,6 @@ frontend/vite.config.d.ts
 # App data / generated
 uploads/
 outputs/
-googleKey/
-sampleData/
 
 # Editor / OS
 .DS_Store

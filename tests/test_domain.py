@@ -352,3 +352,73 @@ class AccessoryWriteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaymentWriteTests(unittest.TestCase):
+    def _resolve(self, entries, row_count=3):
+        from insurance_rto_updater.domain.payments import resolve_payment_writes
+
+        return resolve_payment_writes(entries, row_count)
+
+    def test_full_sale_with_outstanding_and_remark(self):
+        [write] = self._resolve(
+            [{"rowNumber": 2, "downPayment": 60000, "outstanding": 24500,
+              "remark": "  Cheque on the 15th "}]
+        )
+        self.assertEqual(
+            (write.row_index, write.down_payment, write.outstanding, write.remark),
+            (2, 60000.0, 24500.0, "Cheque on the 15th"),
+        )
+
+    def test_blank_outstanding_is_left_untouched_and_needs_no_remark(self):
+        for blank in (None, "", "  "):
+            with self.subTest(blank=blank):
+                [write] = self._resolve(
+                    [{"rowNumber": 2, "downPayment": 1000, "outstanding": blank}]
+                )
+                self.assertIsNone(write.outstanding)
+                self.assertIsNone(write.remark)
+
+    def test_zero_outstanding_is_written_and_drops_the_remark(self):
+        [write] = self._resolve(
+            [{"rowNumber": 2, "downPayment": 1000, "outstanding": 0, "remark": "old"}]
+        )
+        self.assertEqual(write.outstanding, 0.0)
+        self.assertIsNone(write.remark)
+
+    def test_outstanding_without_remark_is_rejected(self):
+        for remark in (None, "", "   "):
+            with self.subTest(remark=remark):
+                with self.assertRaisesRegex(ValueError, "needs a remark"):
+                    self._resolve(
+                        [{"rowNumber": 2, "downPayment": 1000,
+                          "outstanding": 500, "remark": remark}]
+                    )
+
+    def test_down_payment_is_required_numeric_and_non_negative(self):
+        for bad in (None, "", "abc", -1, "nan"):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    self._resolve([{"rowNumber": 2, "downPayment": bad}])
+
+    def test_negative_outstanding_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "negative"):
+            self._resolve(
+                [{"rowNumber": 2, "downPayment": 1, "outstanding": -5, "remark": "x"}]
+            )
+
+    def test_row_outside_the_sheet_is_rejected(self):
+        for row in (1, 5):
+            with self.subTest(row=row):
+                with self.assertRaisesRegex(ValueError, "outside"):
+                    self._resolve([{"rowNumber": row, "downPayment": 1}])
+
+    def test_later_entry_for_a_row_wins_and_output_is_sorted(self):
+        writes = self._resolve(
+            [
+                {"rowNumber": 4, "downPayment": 1},
+                {"rowNumber": 2, "downPayment": 2},
+                {"rowNumber": 4, "downPayment": 3},
+            ]
+        )
+        self.assertEqual([(w.row_index, w.down_payment) for w in writes], [(2, 2.0), (4, 3.0)])

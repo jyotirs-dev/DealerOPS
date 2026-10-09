@@ -266,6 +266,43 @@ class LocalWorkbookAdapter:
 
         return len(writes)
 
+    def write_values_by_header(
+        self,
+        header_names: tuple[str, ...] | list[str],
+        writes: list[tuple[int, Any]],
+    ) -> int:
+        """
+        Write arbitrary values (numbers or text) as ``(row_index, value)``
+        pairs into the first column matching *header_names*.
+
+        Same column resolution and row guard as ``write_cells_by_header``,
+        which stays numeric-only for the accessories stage.
+
+        Returns the number of cells written.
+        """
+        worksheet = self._resolve_worksheet()
+        header_row = self._header_row(worksheet)
+        target_keys = [normalize_text(name) for name in header_names]
+        col_index = next(
+            (
+                idx
+                for idx, cell in enumerate(header_row, start=1)
+                if normalize_text(cell) in target_keys
+            ),
+            None,
+        )
+        if col_index is None:
+            raise ValueError(
+                "Header not found in sheet: " + " / ".join(header_names)
+            )
+
+        for row_index, value in writes:
+            if row_index < 2:
+                raise ValueError("Row index must target a data row (>= 2).")
+            worksheet.cell(row=row_index, column=col_index).value = value
+
+        return len(writes)
+
     def save_in_place(self) -> None:
         workbook = self._load()
         workbook.save(self.workbook_path)

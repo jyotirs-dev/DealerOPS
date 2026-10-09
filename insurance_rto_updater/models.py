@@ -271,3 +271,22 @@ class AccessoryWrite:
 
     row_index: int   # 1-based sheet row
     amount: float
+
+
+# ---------------------------------------------------------------------------
+# Payments stage
+# ---------------------------------------------------------------------------
+
+@dataclass
+class PaymentWrite:
+    """
+    A validated "record this sale's down payment" instruction.
+
+    ``outstanding`` is ``None`` when the user left it blank (cell untouched);
+    ``remark`` is only set when an outstanding balance exists.
+    """
+
+    row_index: int   # 1-based sheet row
+    down_payment: float
+    outstanding: float | None = None
+    remark: str | None = None

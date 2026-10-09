@@ -9,6 +9,7 @@ const STAGE_BADGES: Record<WorkflowStageId, string> = {
   rto: "Stage 2",
   insurance: "Stage 3",
   accessories: "Stage 4",
+  payments: "Stage 5",
 };
 
 type ReviewWorkspaceProps = {

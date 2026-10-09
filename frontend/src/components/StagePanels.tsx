@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { ACCESSORIES_HEADERS, MODEL_HEADER } from "../lib/accessories";
+import { DOWN_PAYMENT_HEADERS, OUTSTANDING_HEADERS, REMARKS_HEADERS } from "../lib/payments";
 import { FIXED_HEADERS } from "../lib/workbook";
 import type { UpdateStageId, WorkflowArtifact, WorkingFile } from "../workflowTypes";
 import { WORKING_FILE_ORIGIN_LABELS } from "../workflowTypes";
@@ -290,6 +291,36 @@ export function AccessoriesStagePanel({
         workingFile={workingFile}
         workingFileError={workingFileError}
         targetHeaders={[FIXED_HEADERS.customer, MODEL_HEADER, ACCESSORIES_HEADERS[0]]}
+        onReplaceWorkingFile={onReplaceWorkingFile}
+      />
+
+      <div className="stage-divider" />
+
+      {children}
+    </section>
+  );
+}
+
+type PaymentsStagePanelProps = AccessoriesStagePanelProps;
+
+export function PaymentsStagePanel({
+  workingFile,
+  workingFileError,
+  onReplaceWorkingFile,
+  children,
+}: PaymentsStagePanelProps) {
+  return (
+    <section className="stage-card">
+      <WorkingFileSection
+        idPrefix="payments"
+        workingFile={workingFile}
+        workingFileError={workingFileError}
+        targetHeaders={[
+          FIXED_HEADERS.customer,
+          DOWN_PAYMENT_HEADERS[0],
+          OUTSTANDING_HEADERS[0],
+          REMARKS_HEADERS[0],
+        ]}
         onReplaceWorkingFile={onReplaceWorkingFile}
       />
 

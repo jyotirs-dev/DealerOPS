@@ -544,7 +544,9 @@ class ApiTests(unittest.TestCase):
         self.assertIn("error", response.get_json())
 
 
-class AccessoriesApiTests(unittest.TestCase):
+class _JobDirsTestCase(unittest.TestCase):
+    """Shared fixture: patched upload/output roots and a Flask test client."""
+
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp_dir.cleanup)
@@ -560,6 +562,8 @@ class AccessoriesApiTests(unittest.TestCase):
         app_module.app.config["TESTING"] = True
         self.client = app_module.app.test_client()
 
+
+class AccessoriesApiTests(_JobDirsTestCase):
     def _register_bytes(self) -> bytes:
         workbook = Workbook()
         worksheet = workbook.active
@@ -634,3 +638,78 @@ class AccessoriesApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PaymentsApiTests(_JobDirsTestCase):
+    def _register_bytes(self) -> bytes:
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.title = "Vehicle Sales Register"
+        worksheet.append(
+            [
+                FIXED_CUSTOMER_HEADER,
+                FIXED_INSURANCE_HEADER,
+                FIXED_RTO_HEADER,
+                "Down \nPayment",
+                "Outstanding",
+                "Remarks",
+            ]
+        )
+        worksheet.append(["Ramesh Kumar", "", "", "", "", ""])
+        worksheet.append(["Suresh Sharma", "", "", "", "", ""])
+        worksheet.append(["Meena Sharma", "", "", "", "", "keep me"])
+        buffer = io.BytesIO()
+        workbook.save(buffer)
+        return buffer.getvalue()
+
+    def _post(self, entries: str):
+        return self.client.post(
+            "/api/payments",
+            data={
+                "workbook": (io.BytesIO(self._register_bytes()), "sales.xlsx"),
+                "entries": entries,
+            },
+            content_type="multipart/form-data",
+        )
+
+    def test_payments_endpoint_writes_down_payment_outstanding_and_remark(self) -> None:
+        response = self._post(
+            '[{"rowNumber": 2, "downPayment": 60000, "outstanding": 24500,'
+            ' "remark": "Cheque on the 15th"},'
+            ' {"rowNumber": 3, "downPayment": 80000}]'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual(payload["salesUpdated"], 2)
+
+        download = self.client.get(payload["downloadUrl"])
+        sheet = load_workbook(io.BytesIO(download.data))[payload["sheetTitle"]]
+        self.assertEqual(
+            [sheet.cell(row=2, column=c).value for c in (4, 5, 6)],
+            [60000.0, 24500.0, "Cheque on the 15th"],
+        )
+        self.assertEqual(sheet.cell(row=3, column=4).value, 80000.0)
+        self.assertIsNone(sheet.cell(row=3, column=5).value)
+        self.assertIsNone(sheet.cell(row=3, column=6).value)
+        # An untouched sale keeps what it had.
+        self.assertIsNone(sheet.cell(row=4, column=4).value)
+        self.assertEqual(sheet.cell(row=4, column=6).value, "keep me")
+
+    def test_payments_endpoint_requires_a_remark_with_outstanding(self) -> None:
+        response = self._post(
+            '[{"rowNumber": 2, "downPayment": 1000, "outstanding": 500}]'
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("remark", response.get_json()["error"])
+
+    def test_payments_endpoint_rejects_bad_input(self) -> None:
+        for body in ("[]", "{}", "not json", '[{"rowNumber": 99, "downPayment": 1}]'):
+            with self.subTest(body=body):
+                self.assertEqual(self._post(body).status_code, 400)
+
+    def test_payments_endpoint_rejects_a_missing_workbook(self) -> None:
+        response = self.client.post(
+            "/api/payments", data={}, content_type="multipart/form-data"
+        )
+        self.assertEqual(response.status_code, 400)

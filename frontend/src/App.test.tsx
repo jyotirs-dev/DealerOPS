@@ -160,6 +160,34 @@ async function startAtAccessoriesStage(
   );
 }
 
+/** Register shaped for Stage 5: the three payment columns, one already filled. */
+function registerPreviewWithPayments() {
+  return {
+    fileName: "sales.xlsx",
+    sheetTitle: "Vehicle Sales Register",
+    headerRow: ["Contact Name", "Model Name", "Down \nPayment", "Outstanding", "Remarks"],
+    rows: [
+      ["Ramesh Kumar", "Splendor Plus", "", "", ""],
+      ["Suresh Sharma", "Passion Pro", "", "", ""],
+    ],
+  };
+}
+
+/** Uploads a workbook on the payments stage and waits for the form. */
+async function startAtPaymentsStage(
+  user: ReturnType<typeof userEvent.setup>,
+) {
+  readWorkbookPreviewMock.mockResolvedValue(registerPreviewWithPayments());
+  await user.click(screen.getByRole("button", { name: /stage 5/i }));
+  await user.upload(
+    screen.getByLabelText(/upload a workbook/i),
+    buildWorkbookFile(),
+  );
+  await waitFor(() =>
+    expect(screen.getByLabelText(/down payment, row 2/i)).toBeInTheDocument(),
+  );
+}
+
 describe("App", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -205,7 +233,7 @@ describe("App", () => {
     render(<App />);
 
     const rail = screen.getByRole("navigation", { name: /workflow stages/i });
-    expect(within(rail).getAllByText(/needs a working file/i)).toHaveLength(3);
+    expect(within(rail).getAllByText(/needs a working file/i)).toHaveLength(4);
 
     await user.click(screen.getByRole("button", { name: /stage 2/i }));
     expect(
@@ -732,6 +760,94 @@ describe("App", () => {
     await user.type(screen.getByLabelText(/accessories/i), "abc");
 
     expect(screen.getByRole("alert")).toHaveTextContent(/enter a number/i);
+    expect(
+      screen.getByRole("button", { name: /write to workbook/i }),
+    ).toBeDisabled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("records down payment, outstanding and a required remark per sale", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    fetchMock
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          jobId: "job-pay",
+          sheetTitle: "Vehicle Sales Register",
+          headerRow: ["Contact Name", "Model Name", "Down \nPayment", "Outstanding", "Remarks"],
+          rows: [
+            ["Ramesh Kumar", "Splendor Plus", 60000, 24500, "Cheque on the 15th"],
+            ["Suresh Sharma", "Passion Pro", 80000, "", ""],
+          ],
+          salesUpdated: 2,
+          downloadUrl: "/download/job-pay/sales.xlsx",
+        }),
+      } as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        blob: async () => new Blob(["payments workbook"]),
+      } as Response);
+
+    render(<App />);
+    await startAtPaymentsStage(user);
+
+    const write = screen.getByRole("button", { name: /write to workbook/i });
+    expect(write).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/down payment, row 2/i), "60000");
+    await user.type(screen.getByLabelText(/outstanding, row 2/i), "24500");
+
+    // Outstanding money reveals a required remark and blocks writing until set.
+    expect(screen.getByLabelText(/remark, row 2/i)).toBeInTheDocument();
+    expect(screen.getByText(/required while money is outstanding/i)).toBeInTheDocument();
+    expect(write).toBeDisabled();
+
+    await user.type(screen.getByLabelText(/remark, row 2/i), "Cheque on the 15th");
+    await user.type(screen.getByLabelText(/down payment, row 3/i), "80000");
+    expect(screen.queryByLabelText(/remark, row 3/i)).not.toBeInTheDocument();
+    expect(write).toBeEnabled();
+
+    await user.click(write);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/payments");
+    const body = (request as RequestInit).body as FormData;
+    expect(JSON.parse(String(body.get("entries")))).toEqual([
+      { rowNumber: 2, downPayment: 60000, outstanding: 24500, remark: "Cheque on the 15th" },
+      { rowNumber: 3, downPayment: 80000 },
+    ]);
+
+    await waitFor(() =>
+      expect(screen.getByText(/last run result/i)).toBeInTheDocument(),
+    );
+    const resultPanel = screen.getByText(/last run result/i).closest("section")!;
+    expect(within(resultPanel).getByText(/sales recorded/i)).toBeInTheDocument();
+  });
+
+  it("skips blank sales and filters the form to incomplete ones", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await startAtPaymentsStage(user);
+
+    await user.type(screen.getByLabelText(/down payment, row 2/i), "1000");
+    expect(screen.getByText(/1 sale still blank/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^incomplete$/i }));
+    expect(screen.queryByLabelText(/down payment, row 2/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/down payment, row 3/i)).toBeInTheDocument();
+  });
+
+  it("rejects a non-numeric down payment before sending it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.mocked(fetch);
+    render(<App />);
+    await startAtPaymentsStage(user);
+
+    await user.type(screen.getByLabelText(/down payment, row 2/i), "abc");
+
+    expect(screen.getByText(/enter a valid amount/i)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /write to workbook/i }),
     ).toBeDisabled();

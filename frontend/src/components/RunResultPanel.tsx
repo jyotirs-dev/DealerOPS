@@ -115,6 +115,15 @@ export function RunResultPanel({
         </div>
       ) : null}
 
+      {artifact.stage === "payments" ? (
+        <div className="stat-row">
+          <article className="stat-tile success">
+            <span>Sales recorded</span>
+            <strong>{artifact.salesUpdated ?? 0}</strong>
+          </article>
+        </div>
+      ) : null}
+
       {artifact.manualColumns?.length ? (
         <div className="manual-cols-container">
           <div className="manual-cols-title">Manual entry columns</div>

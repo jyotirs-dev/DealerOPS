@@ -4,7 +4,8 @@ export type WorkflowStageId =
   | "convert"
   | "rto"
   | "insurance"
-  | "accessories";
+  | "accessories"
+  | "payments";
 export type WorkflowTabId = WorkflowStageId | "review";
 export type UpdateStageId = "rto" | "insurance";
 export type PreviewMode = "worksheet" | "review";
@@ -66,6 +67,15 @@ export type AccessoriesResponse = {
   downloadUrl: string;
 };
 
+export type PaymentsResponse = {
+  jobId: string;
+  sheetTitle: string;
+  headerRow: string[];
+  rows: Array<Array<string | number | boolean | null>>;
+  salesUpdated: number;
+  downloadUrl: string;
+};
+
 export type SalesRegisterResponse = {
   jobId: string;
   rowsWritten: number;
@@ -92,6 +102,7 @@ export type WorkflowArtifact = {
   rowsWritten?: number;
   rowsUpdated?: number;
   modelsUpdated?: number;
+  salesUpdated?: number;
   manualColumns?: string[];
   completedOrder: number;
 };
@@ -111,5 +122,6 @@ export const WORKING_FILE_ORIGIN_LABELS: Record<WorkingFileOrigin, string> = {
   rto: "Carried forward from Stage 2",
   insurance: "Carried forward from Stage 3",
   accessories: "Carried forward from Stage 4",
+  payments: "Carried forward from Stage 5",
   upload: "Uploaded manually",
 };

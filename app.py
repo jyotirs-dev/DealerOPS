@@ -23,6 +23,12 @@ from insurance_rto_updater.domain.accessories import (
     group_rows_by_model,
     resolve_accessory_writes,
 )
+from insurance_rto_updater.domain.payments import (
+    FIXED_DOWN_PAYMENT_HEADERS,
+    FIXED_OUTSTANDING_HEADERS,
+    FIXED_REMARKS_HEADERS,
+    resolve_payment_writes,
+)
 from insurance_rto_updater.integrations.local_workbook import (
     FIXED_CUSTOMER_HEADER,
     FIXED_INSURANCE_HEADER,
@@ -425,6 +431,72 @@ def apply_accessories():  # type: ignore[no-untyped-def]
             "rows": rows,
             "rowsUpdated": rows_updated,
             "modelsUpdated": models_updated,
+            "downloadUrl": f"/download/{job_id}/{updated_workbook_name}",
+        })
+
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception as exc:
+        return jsonify({"error": f"Unexpected server error: {exc}"}), 500
+
+
+@app.post("/api/payments")
+def apply_payments():  # type: ignore[no-untyped-def]
+    """Write down payment, outstanding and remark per sale into the working workbook."""
+    try:
+        workbook_upload = request.files.get("workbook")
+        if workbook_upload is None:
+            raise ValueError("Upload the working workbook.")
+
+        raw_entries = request.form.get("entries", "")
+        try:
+            entries = json.loads(raw_entries) if raw_entries else []
+        except json.JSONDecodeError as exc:
+            raise ValueError("entries must be valid JSON.") from exc
+        if not isinstance(entries, list):
+            raise ValueError("entries must be a list.")
+        if not entries:
+            raise ValueError("Enter a down payment for at least one sale.")
+
+        job_id = uuid.uuid4().hex
+        output_dir = OUTPUT_ROOT / job_id
+        workbook_path = _save_uploaded_workbook(
+            workbook_upload,
+            UPLOAD_ROOT / job_id / "workbook",
+        )
+
+        workbook_adapter = LocalWorkbookAdapter(workbook_path)
+        sheet_data = workbook_adapter.load_sheet_data()
+        writes = resolve_payment_writes(entries, len(sheet_data.data_rows))
+
+        workbook_adapter.write_values_by_header(
+            FIXED_DOWN_PAYMENT_HEADERS,
+            [(write.row_index, write.down_payment) for write in writes],
+        )
+        outstanding_writes = [w for w in writes if w.outstanding is not None]
+        if outstanding_writes:
+            workbook_adapter.write_values_by_header(
+                FIXED_OUTSTANDING_HEADERS,
+                [(w.row_index, w.outstanding) for w in outstanding_writes],
+            )
+        remark_writes = [w for w in writes if w.remark]
+        if remark_writes:
+            workbook_adapter.write_values_by_header(
+                FIXED_REMARKS_HEADERS,
+                [(w.row_index, w.remark) for w in remark_writes],
+            )
+
+        base_stem = re.sub(r"(?:_updated)+$", "", workbook_path.stem)
+        updated_workbook_name = f"{base_stem}{workbook_path.suffix.lower()}"
+        workbook_adapter.save_copy(output_dir / updated_workbook_name)
+        header_row, rows = workbook_adapter.sheet_preview(sheet_data.sheet_title)
+
+        return jsonify({
+            "jobId": job_id,
+            "sheetTitle": sheet_data.sheet_title,
+            "headerRow": header_row,
+            "rows": rows,
+            "salesUpdated": len(writes),
             "downloadUrl": f"/download/{job_id}/{updated_workbook_name}",
         })
 

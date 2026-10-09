@@ -165,3 +165,48 @@ class AccessoryColumnWriteTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WriteValuesByHeaderTests(unittest.TestCase):
+    def _make_workbook(self, path: Path) -> None:
+        workbook = Workbook()
+        sales = workbook.active
+        sales.title = "Vehicle Sales Register"
+        sales.append(
+            [
+                FIXED_CUSTOMER_HEADER,
+                FIXED_INSURANCE_HEADER,
+                FIXED_RTO_HEADER,
+                "Down \nPayment",
+                "Remarks",
+            ]
+        )
+        sales.append(["Ramesh Kumar", "", "", "", ""])
+        workbook.save(path)
+
+    def test_matches_a_header_with_an_embedded_newline_and_writes_text(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "sales.xlsx"
+            self._make_workbook(path)
+            adapter = LocalWorkbookAdapter(path)
+
+            self.assertEqual(
+                adapter.write_values_by_header(("Down Payment",), [(2, 60000.0)]), 1
+            )
+            adapter.write_values_by_header(("Remarks",), [(2, "Cheque on the 15th")])
+            adapter.save_in_place()
+
+            saved = load_workbook(path)["Vehicle Sales Register"]
+            self.assertEqual(saved.cell(row=2, column=4).value, 60000.0)
+            self.assertEqual(saved.cell(row=2, column=5).value, "Cheque on the 15th")
+
+    def test_missing_column_and_header_row_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "sales.xlsx"
+            self._make_workbook(path)
+            adapter = LocalWorkbookAdapter(path)
+
+            with self.assertRaisesRegex(ValueError, "Header not found"):
+                adapter.write_values_by_header(("Outstanding",), [(2, 1.0)])
+            with self.assertRaisesRegex(ValueError, "data row"):
+                adapter.write_values_by_header(("Remarks",), [(1, "x")])

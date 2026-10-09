@@ -9,18 +9,27 @@ import type { StepperStage } from "./components/WorkflowStepper";
 import {
   AccessoriesStagePanel,
   ConvertStagePanel,
+  PaymentsStagePanel,
   PriorStageBar,
   StageHeader,
   UpdateStagePanel,
 } from "./components/StagePanels";
 import { AccessoriesCarousel } from "./components/AccessoriesCarousel";
+import { PaymentsForm } from "./components/PaymentsForm";
 import { buildModelGroups, resolveEntries } from "./lib/accessories";
+import {
+  buildSaleRows,
+  hasPaymentColumns,
+  summarizePayments,
+} from "./lib/payments";
+import type { PaymentEdits } from "./lib/payments";
 import {
   DEFAULT_SETTINGS,
   ExtractionSettingsDrawer,
 } from "./components/ExtractionSettingsDrawer";
 import type {
   AccessoriesResponse,
+  PaymentsResponse,
   ProcessResponse,
   ReviewRow,
   SalesRegisterResponse,
@@ -64,6 +73,13 @@ const STAGE_COPY: Record<
       "Accessories are priced per model, so one amount fills every bike sharing that model name. Skip a model to leave its cells untouched.",
     railLabel: "Stage 4 · Accessories",
   },
+  payments: {
+    eyebrow: "Stage 5 of 5",
+    title: "Record down payments",
+    description:
+      "Enter what each customer paid up front and what is still outstanding. A remark is required whenever money is outstanding. Leave a sale blank to keep its cells as they are.",
+    railLabel: "Stage 5 · Down Payment",
+  },
   review: {
     eyebrow: "All outputs",
     title: "Review & export",
@@ -77,14 +93,16 @@ const STAGE_NEXT_TAB: Record<WorkflowStageId, WorkflowTabId> = {
   convert: "rto",
   rto: "insurance",
   insurance: "accessories",
-  accessories: "review",
+  accessories: "payments",
+  payments: "review",
 };
 
 const CONTINUE_LABELS: Record<WorkflowStageId, string> = {
   convert: "Continue to Stage 2",
   rto: "Continue to Stage 3",
   insurance: "Continue to Stage 4",
-  accessories: "Continue to review",
+  accessories: "Continue to Stage 5",
+  payments: "Continue to review",
 };
 
 function previewFromProcessResponse(
@@ -163,6 +181,10 @@ function describeArtifact(artifact: WorkflowArtifact): string {
     const models = artifact.modelsUpdated ?? 0;
     return `${rows} row${rows === 1 ? "" : "s"} written across ${models} model${models === 1 ? "" : "s"}`;
   }
+  if (artifact.stage === "payments") {
+    const sales = artifact.salesUpdated ?? 0;
+    return `${sales} sale${sales === 1 ? "" : "s"} recorded`;
+  }
   return `${artifact.rowsWritten ?? 0} rows written · detected month ${artifact.monthYear || "unknown"}`;
 }
 
@@ -201,6 +223,12 @@ export default function App() {
   const [accessoriesError, setAccessoriesError] = useState<string | null>(null);
   const [isApplyingAccessories, setIsApplyingAccessories] = useState(false);
 
+  // Like the accessory amounts, edits live here so they survive leaving the
+  // stage. Only touched fields are stored; the rest come from the workbook.
+  const [paymentEdits, setPaymentEdits] = useState<PaymentEdits>({});
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [isApplyingPayments, setIsApplyingPayments] = useState(false);
+
   const convertArtifact =
     artifacts.find((artifact) => artifact.stage === "convert") ?? null;
   const rtoArtifact =
@@ -209,7 +237,10 @@ export default function App() {
     artifacts.find((artifact) => artifact.stage === "insurance") ?? null;
   const accessoriesArtifact =
     artifacts.find((artifact) => artifact.stage === "accessories") ?? null;
+  const paymentsArtifact =
+    artifacts.find((artifact) => artifact.stage === "payments") ?? null;
   const modelGroups = buildModelGroups(workingFile?.preview ?? null);
+  const saleRows = buildSaleRows(workingFile?.preview ?? null);
 
   function handleSettingsChange(
     key: keyof Settings,
@@ -290,6 +321,7 @@ export default function App() {
           "rto",
           "insurance",
           "accessories",
+          "payments",
         ]),
       );
       setWorkingFile({
@@ -382,8 +414,8 @@ export default function App() {
       };
 
       const invalidatedStages: WorkflowStageId[] = isRto
-        ? ["insurance", "accessories"]
-        : ["accessories"];
+        ? ["insurance", "accessories", "payments"]
+        : ["accessories", "payments"];
       setArtifacts(mergeArtifacts(artifacts, artifact, invalidatedStages));
       setWorkingFile({
         file: workbook.file,
@@ -471,7 +503,7 @@ export default function App() {
         completedOrder,
       };
 
-      setArtifacts(mergeArtifacts(artifacts, artifact));
+      setArtifacts(mergeArtifacts(artifacts, artifact, ["payments"]));
       setWorkingFile({
         file: workbook.file,
         preview: workbook.preview,
@@ -486,6 +518,85 @@ export default function App() {
       );
     } finally {
       setIsApplyingAccessories(false);
+    }
+  }
+
+  async function handleApplyPayments() {
+    if (!workingFile) {
+      return;
+    }
+
+    const { entries, errors } = summarizePayments(saleRows, paymentEdits);
+    if (entries.length === 0 || errors > 0) {
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("workbook", workingFile.file);
+    formData.append("entries", JSON.stringify(entries));
+
+    setIsApplyingPayments(true);
+    setPaymentsError(null);
+
+    try {
+      const response = await fetch("/api/payments", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(payload?.error ?? "Recording payments failed.");
+      }
+
+      const result = payload as PaymentsResponse;
+      const fallbackFileName = extractDownloadFileName(
+        result.downloadUrl,
+        "payments_updated.xlsx",
+      );
+      const workbook = await hydrateDownloadedWorkbook(
+        result.downloadUrl,
+        fallbackFileName,
+        {
+          fileName: fallbackFileName,
+          sheetTitle: result.sheetTitle,
+          headerRow: result.headerRow,
+          rows: result.rows,
+        },
+      );
+
+      const completedOrder = nextCompletedOrder(artifacts);
+      const artifact: WorkflowArtifact = {
+        id: `payments-${completedOrder}`,
+        jobId: result.jobId,
+        stage: "payments",
+        displayLabel: "Down payments recorded workbook",
+        workbookDownloadUrl: result.downloadUrl,
+        workbookFile: workbook.file,
+        workbookPreview: workbook.preview,
+        workbookFileName: workbook.fileName,
+        sourceWorkbookFileName: workingFile.fileName,
+        salesUpdated: result.salesUpdated,
+        completedOrder,
+      };
+
+      setArtifacts(mergeArtifacts(artifacts, artifact));
+      setWorkingFile({
+        file: workbook.file,
+        preview: workbook.preview,
+        fileName: workbook.fileName,
+        origin: "payments",
+        downloadUrl: result.downloadUrl,
+      });
+      setSelectedArtifactId(artifact.id);
+      // The workbook now holds what was typed, so drop the edits and let the
+      // form read the written values back as its starting point.
+      setPaymentEdits({});
+    } catch (error) {
+      setPaymentsError(
+        error instanceof Error ? error.message : "Recording payments failed.",
+      );
+    } finally {
+      setIsApplyingPayments(false);
     }
   }
 
@@ -683,6 +794,43 @@ export default function App() {
     };
   }
 
+  function buildPaymentsStage(): StepperStage {
+    const label = STAGE_COPY.payments.railLabel;
+    const { complete, total } = summarizePayments(saleRows, paymentEdits);
+
+    if (isApplyingPayments) {
+      return { id: "payments", label, state: "working", statusText: "Working…" };
+    }
+    if (paymentsArtifact) {
+      return { id: "payments", label, state: "completed", statusText: "Completed" };
+    }
+    if (!workingFile || workingFileError) {
+      return {
+        id: "payments",
+        label,
+        state: "attention",
+        statusText: "Needs a working file",
+      };
+    }
+    if (!hasPaymentColumns(workingFile.preview)) {
+      return {
+        id: "payments",
+        label,
+        state: "attention",
+        statusText: "Missing payment columns",
+      };
+    }
+    return {
+      id: "payments",
+      label,
+      state: complete > 0 ? "ready" : "waiting",
+      statusText:
+        complete > 0
+          ? `${complete} of ${total} sales filled`
+          : `${total} sales to record`,
+    };
+  }
+
   const stages: StepperStage[] = [
     {
       id: "convert",
@@ -705,6 +853,7 @@ export default function App() {
     buildUpdateStage("rto"),
     buildUpdateStage("insurance"),
     buildAccessoriesStage(),
+    buildPaymentsStage(),
     {
       id: "review",
       label: STAGE_COPY.review.railLabel,
@@ -912,6 +1061,70 @@ export default function App() {
                 compact
                 continueLabel={CONTINUE_LABELS.accessories}
                 onContinue={() => setActiveStage(STAGE_NEXT_TAB.accessories)}
+              />
+            ) : null}
+          </>
+        ) : null}
+
+        {activeStage === "payments" ? (
+          <>
+            {accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact ? (
+              <PriorStageBar
+                artifact={
+                  (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
+                }
+                detail={describeArtifact(
+                  (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!,
+                )}
+                onOpen={() =>
+                  setActiveStage(
+                    (accessoriesArtifact ?? insuranceArtifact ?? rtoArtifact ?? convertArtifact)!
+                      .stage,
+                  )
+                }
+              />
+            ) : null}
+
+            <PaymentsStagePanel
+              workingFile={workingFile}
+              workingFileError={workingFileError}
+              onReplaceWorkingFile={(file) => {
+                void handleReplaceWorkingFile(file);
+              }}
+            >
+              {hasPaymentColumns(workingFile?.preview ?? null) ? (
+                <PaymentsForm
+                  sales={saleRows}
+                  edits={paymentEdits}
+                  isApplying={isApplyingPayments}
+                  error={paymentsError}
+                  onFieldChange={(rowNumber, field, value) => {
+                    setPaymentEdits((current) => ({
+                      ...current,
+                      [rowNumber]: { ...current[rowNumber], [field]: value },
+                    }));
+                    setPaymentsError(null);
+                  }}
+                  onApply={() => {
+                    void handleApplyPayments();
+                  }}
+                />
+              ) : (
+                <p className="empty-grid">
+                  Load a workbook with Down Payment, Outstanding and Remarks
+                  columns to record payments.
+                </p>
+              )}
+            </PaymentsStagePanel>
+
+            {paymentsArtifact ? (
+              <RunResultPanel
+                key={paymentsArtifact.id}
+                artifact={paymentsArtifact}
+                title="Last run result"
+                compact
+                continueLabel={CONTINUE_LABELS.payments}
+                onContinue={() => setActiveStage(STAGE_NEXT_TAB.payments)}
               />
             ) : null}
           </>

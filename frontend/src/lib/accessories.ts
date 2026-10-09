@@ -25,7 +25,7 @@ export function normalizeModelKey(value: unknown): string {
     .replace(/\s+/g, " ");
 }
 
-function findColumnIndex(headerRow: string[], names: string[]): number {
+export function findColumnIndex(headerRow: string[], names: string[]): number {
   const targets = names.map((name) => normalizeModelKey(name));
   return headerRow.findIndex((header) => targets.includes(normalizeModelKey(header)));
 }

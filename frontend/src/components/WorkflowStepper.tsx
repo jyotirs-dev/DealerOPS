@@ -2,7 +2,13 @@ import { useState } from "react";
 
 import type { StageState, WorkflowTabId, WorkingFile } from "../workflowTypes";
 import { WORKING_FILE_ORIGIN_LABELS } from "../workflowTypes";
-import { AlertIcon, CheckIcon, ChevronLeftIcon, SettingsIcon } from "./icons";
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ResetIcon,
+  SettingsIcon,
+} from "./icons";
 
 const COLLAPSED_STORAGE_KEY = "dealerops.rail.collapsed";
 
@@ -19,6 +25,7 @@ type WorkflowStepperProps = {
   workingFile: WorkingFile | null;
   onSelectStage: (stage: WorkflowTabId) => void;
   onOpenSettings: () => void;
+  onStartOver: () => void;
 };
 
 function readStoredCollapsed(): boolean {
@@ -68,6 +75,7 @@ export function WorkflowStepper({
   workingFile,
   onSelectStage,
   onOpenSettings,
+  onStartOver,
 }: WorkflowStepperProps) {
   const [isCollapsed, setIsCollapsed] = useState(readStoredCollapsed);
 
@@ -168,6 +176,19 @@ export function WorkflowStepper({
           <span className="visually-hidden">Extraction settings</span>
         ) : (
           "Extraction settings"
+        )}
+      </button>
+      <button
+        type="button"
+        className="rail-settings rail-start-over"
+        onClick={onStartOver}
+        title={isCollapsed ? "Start over" : undefined}
+      >
+        <ResetIcon />
+        {isCollapsed ? (
+          <span className="visually-hidden">Start over</span>
+        ) : (
+          "Start over"
         )}
       </button>
     </aside>

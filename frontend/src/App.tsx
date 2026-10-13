@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { readWorkbookPreview } from "./lib/workbook";
 import type { WorkbookPreview } from "./lib/workbook";
@@ -23,6 +23,12 @@ import {
   summarizePayments,
 } from "./lib/payments";
 import type { PaymentEdits } from "./lib/payments";
+import {
+  canPersistSession,
+  clearSession,
+  loadSession,
+  saveSession,
+} from "./lib/session";
 import {
   DEFAULT_SETTINGS,
   ExtractionSettingsDrawer,
@@ -189,6 +195,26 @@ function describeArtifact(artifact: WorkflowArtifact): string {
   return `${artifact.rowsWritten ?? 0} rows written · detected month ${artifact.monthYear || "unknown"}`;
 }
 
+/**
+ * Everything worth resuming after a reload. Errors and in-flight flags are
+ * left out: a request cut off by sleep or navigation is simply re-run.
+ */
+type SavedSession = {
+  activeStage: WorkflowTabId;
+  settings: Settings;
+  artifacts: WorkflowArtifact[];
+  workingFile: WorkingFile | null;
+  selectedArtifactId: string | null;
+  rawInvoiceFile: File | null;
+  rtoFiles: File[];
+  insuranceFiles: File[];
+  accessoryValues: Record<string, string>;
+  accessoryOverrides: Record<number, string>;
+  priceListMatches: Record<string, PriceListMatch>;
+  paymentEdits: PaymentEdits;
+  cashbookVerified: Set<number>;
+};
+
 export default function App() {
   const [activeStage, setActiveStage] = useState<WorkflowTabId>("convert");
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
@@ -233,6 +259,82 @@ export default function App() {
   const [cashbookVerified, setCashbookVerified] = useState<Set<number>>(new Set());
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [isApplyingPayments, setIsApplyingPayments] = useState(false);
+
+  // Hold the UI until the saved session is back, so an empty first render
+  // never overwrites it.
+  const [isRestoring, setIsRestoring] = useState(canPersistSession);
+
+  useEffect(() => {
+    if (!canPersistSession) {
+      return;
+    }
+    void loadSession<SavedSession>().then((saved) => {
+      if (saved) {
+        setActiveStage(saved.activeStage);
+        setSettings({ ...DEFAULT_SETTINGS, ...saved.settings });
+        setArtifacts(saved.artifacts);
+        setWorkingFile(saved.workingFile);
+        setSelectedArtifactId(saved.selectedArtifactId);
+        setRawInvoiceFile(saved.rawInvoiceFile);
+        setRtoFiles(saved.rtoFiles);
+        setInsuranceFiles(saved.insuranceFiles);
+        setAccessoryValues(saved.accessoryValues);
+        setAccessoryOverrides(saved.accessoryOverrides);
+        setPriceListMatches(saved.priceListMatches);
+        setPaymentEdits(saved.paymentEdits);
+        setCashbookVerified(saved.cashbookVerified);
+      }
+      setIsRestoring(false);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isRestoring) {
+      return;
+    }
+    // A short debounce so a burst of keystrokes is one write, not twenty.
+    const timer = window.setTimeout(() => {
+      void saveSession<SavedSession>({
+        activeStage,
+        settings,
+        artifacts,
+        workingFile,
+        selectedArtifactId,
+        rawInvoiceFile,
+        rtoFiles,
+        insuranceFiles,
+        accessoryValues,
+        accessoryOverrides,
+        priceListMatches,
+        paymentEdits,
+        cashbookVerified,
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [
+    isRestoring,
+    activeStage,
+    settings,
+    artifacts,
+    workingFile,
+    selectedArtifactId,
+    rawInvoiceFile,
+    rtoFiles,
+    insuranceFiles,
+    accessoryValues,
+    accessoryOverrides,
+    priceListMatches,
+    paymentEdits,
+    cashbookVerified,
+  ]);
+
+  async function handleStartOver() {
+    if (!window.confirm("Start over? This clears every stage, uploaded file and typed value.")) {
+      return;
+    }
+    await clearSession();
+    window.location.reload();
+  }
 
   const convertArtifact =
     artifacts.find((artifact) => artifact.stage === "convert") ?? null;
@@ -967,6 +1069,14 @@ export default function App() {
 
   const copy = STAGE_COPY[activeStage];
 
+  if (isRestoring) {
+    return (
+      <div className="app-shell">
+        <p className="session-restoring">Restoring your last session…</p>
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <WorkflowStepper
@@ -975,6 +1085,9 @@ export default function App() {
         workingFile={workingFile}
         onSelectStage={setActiveStage}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onStartOver={() => {
+          void handleStartOver();
+        }}
       />
 
       <main className="stage-region">

@@ -395,6 +395,17 @@ a {
   background: var(--card-sunken);
 }
 
+.rail-start-over {
+  /* Sit just under Extraction settings rather than a full rail gap away. */
+  margin-top: -24px;
+  color: var(--muted);
+}
+
+.session-restoring {
+  margin: auto;
+  color: var(--muted);
+}
+
 /* ---------- Stage header ---------- */
 
 .stage-header {

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
-import { formatAmount } from "../lib/accessories";
+import { formatAmount, parseAmount } from "../lib/accessories";
 import { evaluateSale, fieldsFor, summarizePayments } from "../lib/payments";
 import type {
   PaymentEdits,
@@ -14,6 +14,8 @@ import { AlertIcon, ArrowRightIcon, CheckIcon } from "./icons";
 type PaymentsFormProps = {
   sales: SaleRow[];
   edits: PaymentEdits;
+  /** Rows ticked "Verified in cashbook" — on screen only, never written. */
+  cashbookVerified: Set<number>;
   isApplying: boolean;
   error: string | null;
   onFieldChange: (
@@ -21,6 +23,7 @@ type PaymentsFormProps = {
     field: keyof PaymentFields,
     value: string,
   ) => void;
+  onCashbookChange: (rowNumber: number, verified: boolean) => void;
   onApply: () => void;
 };
 
@@ -51,9 +54,11 @@ const STATUS_LABELS = {
 export function PaymentsForm({
   sales,
   edits,
+  cashbookVerified,
   isApplying,
   error,
   onFieldChange,
+  onCashbookChange,
   onApply,
 }: PaymentsFormProps) {
   const [query, setQuery] = useState("");
@@ -178,6 +183,8 @@ export function PaymentsForm({
           const fields = fieldsFor(sale, edits);
           const { issues } = evaluation;
           const rowLabel = `row ${sale.rowNumber}`;
+          const downPayment = parseAmount(fields.downPayment);
+          const hasDownPayment = downPayment !== null && !Number.isNaN(downPayment);
           return (
             <article
               key={sale.rowNumber}
@@ -246,6 +253,20 @@ export function PaymentsForm({
                     <span className="payments-field-error">{issues.outstanding}</span>
                   ) : null}
                 </div>
+
+                {hasDownPayment ? (
+                  <label className="payments-cashbook">
+                    <input
+                      type="checkbox"
+                      aria-label={`Verified in cashbook, ${rowLabel}`}
+                      checked={cashbookVerified.has(sale.rowNumber)}
+                      onChange={(event) =>
+                        onCashbookChange(sale.rowNumber, event.target.checked)
+                      }
+                    />
+                    Verified in cashbook
+                  </label>
+                ) : null}
 
                 {evaluation.hasOutstanding ? (
                   <div className="payments-field payments-field-remark">

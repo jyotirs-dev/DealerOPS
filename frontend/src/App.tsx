@@ -230,6 +230,7 @@ export default function App() {
   // Like the accessory amounts, edits live here so they survive leaving the
   // stage. Only touched fields are stored; the rest come from the workbook.
   const [paymentEdits, setPaymentEdits] = useState<PaymentEdits>({});
+  const [cashbookVerified, setCashbookVerified] = useState<Set<number>>(new Set());
   const [paymentsError, setPaymentsError] = useState<string | null>(null);
   const [isApplyingPayments, setIsApplyingPayments] = useState(false);
 
@@ -1096,6 +1097,7 @@ export default function App() {
                 <PaymentsForm
                   sales={saleRows}
                   edits={paymentEdits}
+                  cashbookVerified={cashbookVerified}
                   isApplying={isApplyingPayments}
                   error={paymentsError}
                   onFieldChange={(rowNumber, field, value) => {
@@ -1104,6 +1106,17 @@ export default function App() {
                       [rowNumber]: { ...current[rowNumber], [field]: value },
                     }));
                     setPaymentsError(null);
+                  }}
+                  onCashbookChange={(rowNumber, verified) => {
+                    setCashbookVerified((current) => {
+                      const next = new Set(current);
+                      if (verified) {
+                        next.add(rowNumber);
+                      } else {
+                        next.delete(rowNumber);
+                      }
+                      return next;
+                    });
                   }}
                   onApply={() => {
                     void handleApplyPayments();

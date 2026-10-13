@@ -1823,6 +1823,16 @@ input:focus-visible {
   gap: 4px;
 }
 
+.payments-cashbook {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
 .payments-field-remark {
   grid-column: 1 / -1;
 }

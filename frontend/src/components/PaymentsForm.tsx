@@ -3,7 +3,12 @@ import type { KeyboardEvent } from "react";
 
 import { formatAmount } from "../lib/accessories";
 import { evaluateSale, fieldsFor, summarizePayments } from "../lib/payments";
-import type { PaymentEdits, PaymentFields, SaleRow } from "../lib/payments";
+import type {
+  PaymentEdits,
+  PaymentFields,
+  SaleEvaluation,
+  SaleRow,
+} from "../lib/payments";
 import { AlertIcon, ArrowRightIcon, CheckIcon } from "./icons";
 
 type PaymentsFormProps = {
@@ -27,6 +32,16 @@ const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: "outstanding", label: "Has outstanding" },
 ];
 
+function matchesFilter(filter: Filter, evaluation: SaleEvaluation): boolean {
+  if (filter === "incomplete") {
+    return evaluation.status !== "complete";
+  }
+  if (filter === "outstanding") {
+    return evaluation.hasOutstanding;
+  }
+  return true;
+}
+
 const STATUS_LABELS = {
   complete: "Complete",
   empty: "Incomplete",
@@ -43,6 +58,10 @@ export function PaymentsForm({
 }: PaymentsFormProps) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  // Which rows a tab shows is decided when the tab is picked, not on every
+  // keystroke — otherwise typing the first digit of a down payment marks the
+  // sale complete and pulls it off the Incomplete tab mid-entry.
+  const [filterRows, setFilterRows] = useState<Set<number> | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
   const evaluations = useMemo(
@@ -70,11 +89,8 @@ export function PaymentsForm({
   const needle = query.trim().toLowerCase();
   const visible = sales
     .map((sale, index) => ({ sale, evaluation: evaluations[index] }))
-    .filter(({ sale, evaluation }) => {
-      if (filter === "incomplete" && evaluation.status === "complete") {
-        return false;
-      }
-      if (filter === "outstanding" && !evaluation.hasOutstanding) {
+    .filter(({ sale }) => {
+      if (filterRows && !filterRows.has(sale.rowNumber)) {
         return false;
       }
       if (!needle) {
@@ -84,6 +100,19 @@ export function PaymentsForm({
         .toLowerCase()
         .includes(needle);
     });
+
+  function selectFilter(next: Filter) {
+    setFilter(next);
+    setFilterRows(
+      next === "all"
+        ? null
+        : new Set(
+            sales
+              .filter((_, index) => matchesFilter(next, evaluations[index]))
+              .map((sale) => sale.rowNumber),
+          ),
+    );
+  }
 
   // Enter walks the visible inputs in order, so a keyboard user can fill the
   // whole form without leaving the home row.
@@ -132,7 +161,7 @@ export function PaymentsForm({
               type="button"
               className={`payments-filter${filter === option.id ? " active" : ""}`}
               aria-pressed={filter === option.id}
-              onClick={() => setFilter(option.id)}
+              onClick={() => selectFilter(option.id)}
             >
               {option.label}
             </button>

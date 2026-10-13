@@ -192,6 +192,11 @@ export function PaymentsForm({
                 {sale.model ? (
                   <span className="payments-model">{sale.model}</span>
                 ) : null}
+                {sale.invoiceNumber || sale.invoiceDate ? (
+                  <span className="payments-invoice">
+                    {[sale.invoiceNumber, sale.invoiceDate].filter(Boolean).join(" · ")}
+                  </span>
+                ) : null}
                 <span className={`payments-status ${evaluation.status}`}>
                   {evaluation.status === "complete" ? <CheckIcon /> : null}
                   {evaluation.status === "error" ? <AlertIcon /> : null}

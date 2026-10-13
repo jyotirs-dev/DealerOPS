@@ -1788,6 +1788,11 @@ input:focus-visible {
   color: var(--ink-soft);
 }
 
+.payments-invoice {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 .payments-status {
   margin-left: auto;
   display: inline-flex;

@@ -6,6 +6,8 @@ import type { WorkbookPreview } from "./workbook";
 export const DOWN_PAYMENT_HEADERS = ["Down Payment"];
 export const OUTSTANDING_HEADERS = ["Outstanding"];
 export const REMARKS_HEADERS = ["Remarks", "Remark"];
+const INVOICE_NUMBER_HEADERS = ["Invoice No.", "Invoice Number"];
+const INVOICE_DATE_HEADERS = ["Invoice Date"];
 
 export type PaymentFields = {
   downPayment: string;
@@ -17,6 +19,8 @@ export type SaleRow = {
   rowNumber: number;
   customer: string;
   model: string;
+  invoiceNumber: string;
+  invoiceDate: string;
   /** What the workbook already holds, as editable text. */
   existing: PaymentFields;
 };
@@ -51,6 +55,21 @@ function cellText(cell: unknown): string {
   return cell === null || cell === undefined ? "" : String(cell).trim();
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * The browser preview already holds Excel's formatted text, but a preview sent
+ * back by the server carries ISO dates ("2026-10-03 00:00:00"), so tidy those.
+ */
+export function formatInvoiceDate(text: string): string {
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T]|$)/.exec(text);
+  if (!iso) {
+    return text;
+  }
+  const [, year, month, day] = iso;
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? month} ${year}`;
+}
+
 /** One row per sale in the working file; row numbers are sheet rows (index + 2). */
 export function buildSaleRows(preview: WorkbookPreview | null): SaleRow[] {
   if (!preview) {
@@ -63,6 +82,8 @@ export function buildSaleRows(preview: WorkbookPreview | null): SaleRow[] {
   const downPaymentColumn = column(DOWN_PAYMENT_HEADERS);
   const outstandingColumn = column(OUTSTANDING_HEADERS);
   const remarkColumn = column(REMARKS_HEADERS);
+  const invoiceNumberColumn = column(INVOICE_NUMBER_HEADERS);
+  const invoiceDateColumn = column(INVOICE_DATE_HEADERS);
   const read = (row: unknown[], index: number) =>
     index === -1 ? "" : cellText(row[index]);
 
@@ -70,6 +91,8 @@ export function buildSaleRows(preview: WorkbookPreview | null): SaleRow[] {
     rowNumber: index + 2,
     customer: read(row, customerColumn),
     model: read(row, modelColumn),
+    invoiceNumber: read(row, invoiceNumberColumn),
+    invoiceDate: formatInvoiceDate(read(row, invoiceDateColumn)),
     existing: {
       downPayment: read(row, downPaymentColumn),
       outstanding: read(row, outstandingColumn),

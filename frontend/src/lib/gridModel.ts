@@ -1,6 +1,8 @@
 import type { ColDef } from "ag-grid-community";
 
 import type { WorkflowArtifact } from "../workflowTypes";
+import { findColumnIndex } from "./accessories";
+import { formatInvoiceDate } from "./payments";
 
 export type GridRow = Record<string, string | number | boolean | null>;
 
@@ -63,17 +65,34 @@ export function findCustomerColumnIndex(headerRow: string[]): number {
   return index === -1 ? 0 : index;
 }
 
+export type SalesRowOption = {
+  rowNumber: number;
+  customerName: string;
+  invoiceDate: string;
+};
+
 export function buildSalesRowOptions(
   preview: WorkflowArtifact["workbookPreview"],
-): Array<{ rowNumber: number; customerName: string }> {
+): SalesRowOption[] {
   if (!preview) {
     return [];
   }
   const customerColumn = findCustomerColumnIndex(preview.headerRow);
+  const dateColumn = findColumnIndex(preview.headerRow, ["Invoice Date"]);
   return preview.rows
     .map((row, index) => ({
       rowNumber: index + 2,
       customerName: String(row[customerColumn] ?? "").trim(),
+      invoiceDate:
+        dateColumn === -1
+          ? ""
+          : formatInvoiceDate(String(row[dateColumn] ?? "").trim()),
     }))
     .filter((option) => option.customerName.length > 0);
+}
+
+/** Dropdown label for a sales row: its invoice date, or the row number when there is none. */
+export function salesRowOptionLabel(option: SalesRowOption): string {
+  const prefix = option.invoiceDate || `Row ${option.rowNumber}`;
+  return `${prefix} — ${option.customerName}`;
 }

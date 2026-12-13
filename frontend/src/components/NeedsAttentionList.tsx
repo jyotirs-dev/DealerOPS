@@ -1,7 +1,11 @@
 import { useState } from "react";
 
 import type { ReviewRow, WorkflowArtifact } from "../workflowTypes";
-import { buildSalesRowOptions } from "../lib/gridModel";
+import {
+  buildSalesRowOptions,
+  salesRowOptionLabel,
+  type SalesRowOption,
+} from "../lib/gridModel";
 import { CheckIcon, CloseIcon } from "./icons";
 
 const REVIEW_REASON_COPY: Record<string, string> = {
@@ -46,8 +50,6 @@ function extractNumeric(text: string): string {
 export function reviewRowKey(row: ReviewRow): string {
   return `${row.billType}-${row.billFile}-${row.reason}`;
 }
-
-type SalesRowOption = { rowNumber: number; customerName: string };
 
 type FlaggedRowProps = {
   row: ReviewRow;
@@ -116,7 +118,7 @@ function FlaggedRow({
             <option value="">Select a sales row…</option>
             {salesRowOptions.map((option) => (
               <option key={option.rowNumber} value={option.rowNumber}>
-                Row {option.rowNumber} — {option.customerName}
+                {salesRowOptionLabel(option)}
               </option>
             ))}
           </select>

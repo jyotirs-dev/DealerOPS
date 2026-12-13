@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AgGridReact } from "ag-grid-react";
 
 import type {
@@ -8,6 +8,7 @@ import type {
 } from "../workflowTypes";
 import { buildGridModel } from "../lib/gridModel";
 import type { GridRow } from "../lib/gridModel";
+import { usePersistentGridPage } from "../lib/gridPage";
 import { NeedsAttentionList } from "./NeedsAttentionList";
 import { AlertIcon, ArrowRightIcon, CheckIcon, DownloadIcon } from "./icons";
 
@@ -50,7 +51,12 @@ export function RunResultPanel({
   const [previewMode, setPreviewMode] = useState<PreviewMode>(
     hasReviewRows ? "review" : "worksheet",
   );
-  const { columnDefs, rowData } = buildGridModel(artifact.workbookPreview);
+  // Rebuild only when the preview changes: new row data sends AG Grid back to page 1.
+  const { columnDefs, rowData } = useMemo(
+    () => buildGridModel(artifact.workbookPreview),
+    [artifact.workbookPreview],
+  );
+  const gridPage = usePersistentGridPage();
   const activeMode = showAttentionTab ? previewMode : "worksheet";
 
   return (
@@ -224,6 +230,7 @@ export function RunResultPanel({
               animateRows
               pagination
               paginationPageSize={20}
+              {...gridPage}
             />
           </div>
         ) : (

@@ -4,9 +4,9 @@ sales_register.py – Vehicle Sales Register generator
 Transforms a raw OEM / DMS invoice export (.xlsx) into a formatted
 Vehicle Sales Register workbook with:
 
-  • Auto-filled columns from raw data  (A, B, C, D, E, F, G, H, J, O, Z)
+  • Auto-filled columns from raw data  (A, B, C, D, E, F, G, H, I, J, Z)
   • Formula columns                     (K, P, Q, S, T, U, W, X)
-  • Blank columns for manual entry      (I, L, M, N, R, V, Y, AA, AB)
+  • Blank columns for manual entry      (L, M, N, O, R, V, Y, AA, AB)
 
 The output is a standalone .xlsx file ready for the dealership to open,
 fill in the manual columns, and let the formulas compute the rest.
@@ -57,10 +57,10 @@ HEADERS = [
 ]
 
 MANUAL_COLUMNS = [
-    "I  – Discount Pre",
     "L  – RTO + Agent Fee",
     "M  – Insurance premium",
     "N  – Accessories",
+    "O  – Discount",
     "R  – Down Payment",
     "V  – Finance Disbursement",
     "Y  – Outstanding",
@@ -176,7 +176,12 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int, settings: Fo
     # H: VIN
     worksheet[f"H{excel_row}"] = _safe_value(row_data, "VIN")
 
-    # I: Discount Pre — manual entry (blank)
+    # I: Discount Pre = Pre Vat Discount + 18% GST (blank if no discount)
+    pre_vat = _safe_value(row_data, "Pre Vat Discount")
+    if pre_vat and float(pre_vat) > 0:
+        worksheet[f"I{excel_row}"] = round(float(pre_vat) * (1 + GST_RATE), 2)
+    else:
+        worksheet[f"I{excel_row}"] = None
 
     # J: Total Invoice Amount
     worksheet[f"J{excel_row}"] = _safe_value(row_data, "Total Invoice Amount")
@@ -190,12 +195,7 @@ def _write_data_row(worksheet, row_data: pd.Series, excel_row: int, settings: Fo
     # M: Insurance — manual entry (blank)
     # N: Accessories — manual entry (blank)
 
-    # O: Discount = Pre Vat Discount + 18% GST (0 if no discount)
-    pre_vat = _safe_value(row_data, "Pre Vat Discount")
-    if pre_vat and float(pre_vat) > 0:
-        worksheet[f"O{excel_row}"] = round(float(pre_vat) * (1 + GST_RATE), 2)
-    else:
-        worksheet[f"O{excel_row}"] = None
+    # O: Discount — manual entry (blank)
 
     # P: Expected On Road Price = K+L+M+N-O+on-road extra
     worksheet[f"P{excel_row}"] = (

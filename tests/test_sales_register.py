@@ -79,7 +79,9 @@ class TestSalesRegister(unittest.TestCase):
         self.assertEqual(ws["K2"].value, "=J2-1099.72")
 
         # Check discount calculation: 10000 * 1.18 = 11800
-        self.assertEqual(ws["O2"].value, 11800.0)
+        self.assertEqual(ws["I2"].value, 11800.0)
+        # O (Discount) is left blank for manual entry
+        self.assertIsNone(ws["O2"].value)
 
         # Check HP HP-related formulas
         self.assertEqual(ws["U2"].value, "=IF(ISTEXT(Z2),1000,0)")
